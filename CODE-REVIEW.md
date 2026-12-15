@@ -80,3 +80,7 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 - [x] ✅ Die automatisierten Regressionstests aus den Phasen 1 bis 3 zusammen mit der vollständigen Release-Testsuite ausgeführt. 204 Tests bestanden. Das WebView-Skript wurde zusätzlich mit Node.js geprüft.
 - [ ] Das Release-VSIX neu erstellen und die Paketprüfung wiederholen.
 - [ ] In einer experimentellen Visual-Studio-Instanz den Abbruch eines laufenden Turns, den Renderer-Fallback, das gleichzeitige Öffnen von Chat und Einstellungen sowie den Gesprächswechsel während einer Komprimierung prüfen.
+
+## Phase 5 · Ergänzungen für Visual Studio und Codex
+
+- [x] ✅ Modellkatalog ergänzt. Der lokale Codex-App-Server lieferte `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.2-astra` und `gpt-6.1-terra` über `model/list`. Bei einer Live-Abfrage gelten die jeweils gemeldeten Modelle und Reasoning-Optionen. [Codex App Server](https://learn.chatgpt.com/docs/app-server#list-models-modellist)

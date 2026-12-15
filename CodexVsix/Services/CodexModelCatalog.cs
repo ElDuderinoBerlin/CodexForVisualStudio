@@ -117,6 +117,10 @@ internal static class CodexModelCatalog
     {
         return new[]
         {
+            Create("GPT-6.3 Astra", "gpt-6.3-astra", "medium", "low", "medium", "high", "xhigh", "max"),
+            Create("GPT-6.2 Sol", "gpt-6.2-sol", "medium", "low", "medium", "high", "xhigh", "max"),
+            Create("GPT-6.2 Astra", "gpt-6.2-astra", "medium", "low", "medium", "high", "xhigh", "max"),
+            Create("GPT-6.1 Terra", "gpt-6.1-terra", "medium", "low", "medium", "high", "xhigh", "max"),
             Create("GPT-6.1 Sol", "gpt-6.1-sol", "low", "low", "medium", "high", "xhigh", "max", "ultra"),
             Create("GPT-6 Astra", "gpt-6-astra", "medium", "low", "medium", "high", "xhigh", "max", "ultra"),
             Create("GPT-6 Sol", "gpt-6-sol", "medium", "low", "medium", "high", "xhigh", "max", "ultra"),
