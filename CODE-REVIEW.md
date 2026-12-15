@@ -8,10 +8,10 @@ Geprüft wurden beide Projekte aus [CodexVs2026Extension.sln](CodexVs2026Extensi
 
 ## Phase 0 · Ausgangsstand sichern
 
-- [x] Beide Projekte im Release-Testlauf kompiliert. 191 Tests bestanden, 0 fehlgeschlagen, 0 übersprungen.
-- [x] JavaScript-Syntax aller drei projektspezifischen WebView-Skripte mit `node --check` geprüft.
-- [x] Das vorhandene unsignierte Release-VSIX 1.3.8 mit dem Paketprüfskript verifiziert. [Paketprüfskript](scripts/Test-VsixPackage.ps1)
-- [x] Den Git-Umbenennungsfall in einem isolierten temporären Repository und den Gesprächswechsel im JavaScript mit simulierten Host-Nachrichten geprüft.
+- [x] ✅ Beide Projekte im Release-Testlauf kompiliert. 191 Tests bestanden, 0 fehlgeschlagen, 0 übersprungen.
+- [x] ✅ JavaScript-Syntax aller drei projektspezifischen WebView-Skripte mit `node --check` geprüft.
+- [x] ✅ Das vorhandene unsignierte Release-VSIX 1.3.8 mit dem Paketprüfskript verifiziert. [Paketprüfskript](scripts/Test-VsixPackage.ps1)
+- [x] ✅ Den Git-Umbenennungsfall in einem isolierten temporären Repository und den Gesprächswechsel im JavaScript mit simulierten Host-Nachrichten geprüft.
 
 Die folgenden Aufgaben sind offen. P1 steht für einen Fehler im Kernablauf, P2 für eine konkrete Fehlfunktion oder ein Risiko für gespeicherten Zustand und P3 für eine Lücke in der Testabsicherung. Die weiteren Befunde beruhen auf statischer Analyse. Interaktive Tests im Visual-Studio-Host stehen aus.
 
@@ -76,7 +76,7 @@ Wenn ein neuer Index startet, setzt der Dienst `_fileIndexRoot` sofort auf den n
 
 Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach Textfragmenten in Implementierungsdateien. Ein passender Aufruf kann im Quelltext stehen, auch wenn ihn der aktuelle Kontrollfluss nicht erreicht. Die Tests hängen zudem davon ab, dass sich die Quelldateien oberhalb des Testausgabeverzeichnisses finden lassen. Strukturprüfungen wie die XAML-Prüfung auf explizite `OneWay`-Bindings haben ein direkt überprüfbares Ziel. Für Renderer-Wechsel und Host-Verhalten fehlt in diesen Tests eine vergleichbare Verhaltensprüfung. [Renderer-Wechsel, Zeile 73](CodexVsix.Tests/CodexToolWindowXamlTests.cs#L73) · [Quelltextsuche, Zeile 238](CodexVsix.Tests/CodexToolWindowXamlTests.cs#L238) · [Bridge-Tests, Zeile 125](CodexVsix.Tests/CodexOfficialWebViewBridgeTests.cs#L125)
 
-- [ ] Für Wechsel, Fallback und Wiederherstellung jeweils beobachtbare Zustandsübergänge und Ereignisse prüfen. Die bestehende Strukturprüfung für XAML-Bindings als solche beibehalten.
-- [ ] Die Regressionstests aus den Phasen 1 bis 3 zusammen mit der vollständigen Release-Testsuite ausführen.
+- [x] ✅ Für Wechsel, Fallback und Wiederherstellung jeweils beobachtbare Zustandsübergänge und Ereignisse prüfen. Die bestehende Strukturprüfung für XAML-Bindings als solche beibehalten.
+- [x] ✅ Die automatisierten Regressionstests aus den Phasen 1 bis 3 zusammen mit der vollständigen Release-Testsuite ausgeführt. 204 Tests bestanden. Das WebView-Skript wurde zusätzlich mit Node.js geprüft.
 - [ ] Das Release-VSIX neu erstellen und die Paketprüfung wiederholen.
 - [ ] In einer experimentellen Visual-Studio-Instanz den Abbruch eines laufenden Turns, den Renderer-Fallback, das gleichzeitige Öffnen von Chat und Einstellungen sowie den Gesprächswechsel während einer Komprimierung prüfen.

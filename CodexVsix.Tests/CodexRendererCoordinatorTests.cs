@@ -93,6 +93,25 @@ public sealed class CodexRendererCoordinatorTests
         Assert.Equal("manual-retry", coordinator.GetSnapshotForTests().LastOutcome);
     }
 
+    [Fact]
+    public void FallbackIgnoresLateReadyAndSuccessfulRetryPersistsTheOfficialRenderer()
+    {
+        using var temp = new TemporaryDirectory();
+        var store = CreateStore(temp.Path);
+        var coordinator = CreateCoordinator(store, temp.Path);
+        var shown = new List<CodexRendererKind>();
+        coordinator.RendererChanged += (_, _) => shown.Add(coordinator.CurrentRenderer);
+
+        Assert.True(coordinator.ReportOfficialFailure("ready-timeout", "no ready signal"));
+        coordinator.ReportOfficialReady(TimeSpan.FromMilliseconds(50), "windowed");
+        Assert.Equal("ready-timeout", store.Load("fingerprint-a").LastOutcome);
+
+        Assert.True(coordinator.RetryOfficialRenderer("retry"));
+        coordinator.ReportOfficialReady(TimeSpan.FromMilliseconds(100), "windowed");
+        Assert.Equal("ready", store.Load("fingerprint-a").LastOutcome);
+        Assert.Equal(new[] { CodexRendererKind.ClassicWpf, CodexRendererKind.OfficialWebView }, shown);
+    }
+
     private static CodexRendererCompatibilityStore CreateStore(string directory)
     {
         return new CodexRendererCompatibilityStore(
