@@ -104,7 +104,7 @@ Der Host wechselt vor dem Parsen in den UI-Thread. `show-diff` verarbeitet dort 
 
 Beim Schließen beendet das Toolfenster den nativen Viewer. Der Controller behält seinen Eintrag und das Toolfenster bis zu einem passenden Folgeaufruf. Ein späteres Update ohne denselben Dateipfad überspringt sogar die Prüfung. Dadurch kann eine lange Sitzung frühere Fenster samt Dateiausschnitten und WPF-Elementen behalten. [Fensterregistrierung und Aktualisierung, Zeile 11](CodexVsix/Services/CodexDiffArtifactController.cs#L11) · [Schließen des Viewers, Zeile 147](CodexVsix/UI/CodexInlineDiffWindow.cs#L147)
 
-- [ ] Geschlossene Fenster beim Schließereignis aus der Registry nehmen und die Dateiausschnitte sowie UI-Referenzen lösen. Nach 100 Öffnen-/Schließen-Zyklen prüfen, dass die Registry wieder auf Ausgangsgröße fällt.
+- [x] ✅ Das Schließereignis entfernt den Tab sofort aus der Registry. Der Tab löst den Viewer, die Auswahl, die Patch-Daten und die UI-Referenzen. Der Controller-Test prüft nach jedem von 100 Öffnen-/Schließen-Zyklen den Ausgangsstand von null Einträgen.
 
 ### R11 · P2 · Die Review-Suche startet pro Datei einen Git-Prozess
 

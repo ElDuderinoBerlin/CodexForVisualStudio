@@ -75,11 +75,13 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         _broadcastQueryInvalidation = broadcastQueryInvalidation;
         _isSettingsSurface = isSettingsSurface;
         _routeChanged = routeChanged;
+        var gitService = _gitService;
+        var solutionContext = _solutionContextService;
         _diffArtifacts = new CodexDiffArtifactController((file, directory) =>
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             return CodexInlineDiffWindow.Open(file, Directory.Exists(directory)
-                ? current => _gitService.UndoFileReviewAsync(directory, current, _solutionContextService.HasUnsavedChangesAsync, CancellationToken.None)
+                ? current => gitService.UndoFileReviewAsync(directory, current, solutionContext.HasUnsavedChangesAsync, CancellationToken.None)
                 : null);
         });
         _appServerRequestRelay = new CodexAppServerRequestRelay(Post);
@@ -2285,6 +2287,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
 
         _disposed = true;
         DisableInteractiveServerRequests();
+        _diffArtifacts.Dispose();
         _historyWindowController.Dispose();
         _appServerRequestRelay.Dispose();
         _processService.AppServerNotificationReceived -= OnAppServerNotificationReceived;

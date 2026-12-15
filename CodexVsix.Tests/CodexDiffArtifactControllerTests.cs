@@ -39,9 +39,27 @@ public sealed class CodexDiffArtifactControllerTests
         Assert.Equal("context\nupdated\n", window.Patch.ReadFile("one.cs")!.After);
         Assert.Equal(1, window.Activations);
 
-        window.IsOpen = false;
+        window.Close();
         controller.UpdateIfOpen("a", first);
         Assert.Same(update, window.Patch);
+    }
+
+    [Fact]
+    public void OneHundredOpenCloseCyclesRemoveEveryWindowFromTheRegistry()
+    {
+        var patch = CodexDiffArtifactController.Index(Patch("one.cs", "old", "new"));
+        Window? latest = null;
+        using var controller = new CodexDiffArtifactController((file, _) => latest = new Window(file));
+        for (var index = 0; index < 100; index++)
+        {
+            var key = "chat-" + index;
+            controller.Show(key, patch, "workspace");
+            Assert.Equal(1, controller.OpenWindowCount);
+            Assert.True(controller.IsOpen(key));
+            Assert.IsType<Window>(latest).Close();
+            Assert.Equal(0, controller.OpenWindowCount);
+            Assert.False(controller.IsOpen(key));
+        }
     }
 
     [Fact]
@@ -71,9 +89,15 @@ public sealed class CodexDiffArtifactControllerTests
     {
         public Window(CodexDiffArtifactController.PatchIndex patch) => Patch = patch;
         public CodexDiffArtifactController.PatchIndex Patch { get; private set; }
-        public bool IsOpen { get; set; } = true;
+        public event Action? Closed;
+        public bool IsOpen { get; private set; } = true;
         public int Activations { get; private set; }
         public void SetPatch(CodexDiffArtifactController.PatchIndex patch) => Patch = patch;
         public void Show() => Activations++;
+        public void Close()
+        {
+            IsOpen = false;
+            Closed?.Invoke();
+        }
     }
 }

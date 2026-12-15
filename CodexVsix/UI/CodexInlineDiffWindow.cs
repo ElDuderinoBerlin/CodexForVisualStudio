@@ -37,6 +37,9 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private CodexDiffArtifactController.FileDiff? _file;
     private bool _canUndoInWorkspace;
     private bool _undoPending;
+    private event Action? Closed;
+
+    event Action? ICodexDiffWindow.Closed { add => Closed += value; remove => Closed -= value; }
 
     public CodexInlineDiffWindow() : base(null)
     {
@@ -126,18 +129,19 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         try
         {
             var error = await undo(file);
+            if (_closed) return;
             if (error is null) CloseComparison();
-            else _status.Text = error;
+            else if (_status is not null) _status.Text = error;
         }
         catch (Exception ex)
         {
-            _status.Text = ex.Message;
+            if (_status is not null) _status.Text = ex.Message;
         }
         finally
         {
             _undoPending = false;
             _filePicker.IsEnabled = true;
-            _undoButton.IsEnabled = _canUndoInWorkspace && _file?.CanUndo == true;
+            if (_undoButton is not null) _undoButton.IsEnabled = _canUndoInWorkspace && _file?.CanUndo == true;
             if (!_closed && !ReferenceEquals(_patch, _displayedPatch))
             {
                 RenderSelectedAsync().FileAndForget("CodexVsix/RenderDiffAfterUndo");
@@ -249,10 +253,25 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     protected override void OnClose()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        if (_closed) { base.OnClose(); return; }
         _closed = true;
         _pendingRender?.Cancel();
-        ReleaseViewer();
-        base.OnClose();
+        try { ReleaseViewer(); }
+        finally
+        {
+            _layout.Children.Clear();
+            _filePicker.ItemsSource = null;
+            _components = null;
+            _undoButton = null;
+            _status = null;
+            _file = null;
+            _patch = null;
+            _displayedPatch = null;
+            var handler = Closed;
+            Closed = null;
+            handler?.Invoke();
+            base.OnClose();
+        }
     }
 
     private void ReleaseViewer()

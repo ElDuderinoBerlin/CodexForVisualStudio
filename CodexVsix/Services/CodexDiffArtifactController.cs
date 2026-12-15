@@ -7,9 +7,9 @@ using System.Threading;
 namespace CodexVsix.Services;
 
 // Used on the UI thread so document updates cannot race a tab close.
-internal sealed class CodexDiffArtifactController
+internal sealed class CodexDiffArtifactController : IDisposable
 {
-    private readonly Dictionary<string, ICodexDiffWindow> _windows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (ICodexDiffWindow Window, Action OnClosed, string Directory)> _windows = new(StringComparer.Ordinal);
     private readonly Func<PatchIndex, string, ICodexDiffWindow?> _openComparison;
 
     internal CodexDiffArtifactController(Func<PatchIndex, string, ICodexDiffWindow?> openComparison)
@@ -17,26 +17,45 @@ internal sealed class CodexDiffArtifactController
         _openComparison = openComparison;
     }
 
-    internal bool IsOpen(string key) => _windows.TryGetValue(key, out var window) && window.IsOpen;
+    internal bool IsOpen(string key) => _windows.TryGetValue(key, out var entry) && entry.Window.IsOpen;
+    internal int OpenWindowCount => _windows.Count;
 
     internal void Show(string key, PatchIndex patch, string workingDirectory)
     {
         if (patch.Paths.Count == 0) return;
-        if (!_windows.TryGetValue(key, out var window) || !window.IsOpen)
+        if (!_windows.TryGetValue(key, out var entry) || !entry.Window.IsOpen
+            || !string.Equals(entry.Directory, workingDirectory, StringComparison.OrdinalIgnoreCase))
         {
-            _windows.Remove(key);
-            window = _openComparison(patch, workingDirectory);
+            RemoveWindow(key);
+            var window = _openComparison(patch, workingDirectory);
             if (window is null) return;
-            _windows.Add(key, window);
+            entry = (window, () => RemoveWindow(key), workingDirectory);
+            _windows.Add(key, entry);
+            window.Closed += entry.OnClosed;
         }
-        else window.SetPatch(patch);
+        else entry.Window.SetPatch(patch);
 
-        window.Show();
+        entry.Window.Show();
     }
 
     internal void UpdateIfOpen(string key, PatchIndex patch)
     {
-        if (IsOpen(key)) _windows[key].SetPatch(patch);
+        if (IsOpen(key)) _windows[key].Window.SetPatch(patch);
+    }
+
+    private void RemoveWindow(string key)
+    {
+        if (_windows.TryGetValue(key, out var entry))
+        {
+            entry.Window.Closed -= entry.OnClosed;
+            _windows.Remove(key);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var entry in _windows.Values) entry.Window.Closed -= entry.OnClosed;
+        _windows.Clear();
     }
 
     internal static IEnumerable<FileDiff> Parse(string? content)
@@ -215,6 +234,7 @@ internal sealed class CodexDiffArtifactController
 
 internal interface ICodexDiffWindow
 {
+    event Action? Closed;
     bool IsOpen { get; }
     void SetPatch(CodexDiffArtifactController.PatchIndex patch);
     void Show();
