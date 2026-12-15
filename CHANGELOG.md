@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.11 - 2026-12-15
+
+- Run the local Codex app server under the packaged self-contained .NET 11 worker. It forwards the existing JSON-RPC and error streams, preserves the configured launch environment, and stops the server process tree when the host disconnects.
+- Document the fork's native diff, Git snapshots, process architecture, and release workflow in its own README, with the original author and copyright retained.
+
 ## 1.3.10 - 2026-12-15
 
 - Open a native inline comparison after a Codex turn changes files through shell commands in a Git working tree. Keep preserves the file, Undo reverses the displayed change against the pre-turn state, and Redo reapplies it from the same view.

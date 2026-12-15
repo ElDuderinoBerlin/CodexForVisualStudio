@@ -33,9 +33,6 @@ jobs:
           -p:NuGetAudit=true -p:NuGetAuditMode=all
           -p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904
 
-      - name: Test solution
-        run: dotnet test CodexVs2026Extension.sln -c Release --no-restore -p:BuildVsixPackage=false
-
       - name: Test WebView compatibility and history
         run: |
           node --test scripts/tests/webview-compatibility.test.mjs
@@ -47,6 +44,16 @@ jobs:
           msbuild CodexVsix/CodexVsix.csproj /t:Rebuild /m:1 /nr:false
           /p:Configuration=Release /p:RestoreLockedMode=true /p:BuildVsixPackage=true
 
+      - name: Test solution with the bundled app-server worker
+        env:
+          CODEX_VSIX_REQUIRE_TEST_WORKER: '1'
+        run: |
+          $worker = 'CodexVsix/obj/Release/net472/git-worker/CodexGitWorker.exe'
+          $destination = 'CodexVsix.Tests/bin/Release/net472/git-worker'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          Copy-Item -LiteralPath $worker -Destination $destination -ErrorAction Stop
+          dotnet test CodexVs2026Extension.sln -c Release --no-restore -p:BuildVsixPackage=false -- xUnit.ShadowCopy=false
+
       - name: Verify and collect VSIX
         id: package
         run: |
@@ -54,7 +61,7 @@ jobs:
           $version = [string]$props.Project.PropertyGroup.Version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VSIX version in Directory.Build.props.' }
           $vsix = 'CodexVsix/CodexVsix.vsix'
-          ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version -TestGitWorker
+          ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version -TestGitWorker -TestAppServerWorker
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
           Copy-Item -LiteralPath $vsix -Destination "artifacts/Codex-Community-Connector-$version.vsix"
           "version=$version" >> $env:GITHUB_OUTPUT

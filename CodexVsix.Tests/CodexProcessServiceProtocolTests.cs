@@ -128,10 +128,21 @@ public sealed class CodexProcessServiceProtocolTests
     public async Task DisposeTerminatesAnActiveTurnAndCancelsAQueuedTurn()
     {
         using var directory = new TemporaryDirectory();
-        using var process = new CodexProcessService();
+        var diagnostics = new CodexDiagnosticLogger(Path.Combine(directory.Path, "logs"));
+        diagnostics.SetEnabled(true, writeTransition: false);
+        using var process = new CodexProcessService(diagnostics);
         var settings = CreateSimulatedServer(directory.Path, "unanswered");
         var ready = WaitForTurnStartAsync(process);
         var pid = await ReadServerPidAsync(process, settings);
+        if (Environment.GetEnvironmentVariable("CODEX_VSIX_REQUIRE_TEST_WORKER") == "1")
+        {
+            Assert.Contains(File.ReadLines(diagnostics.LogFilePath), line =>
+            {
+                var entry = JObject.Parse(line);
+                return entry["event"]?.Value<string>() == "appserver.process.started"
+                    && entry["details"]?["supervised"]?.Value<bool>() == true;
+            });
+        }
         using var server = System.Diagnostics.Process.GetProcessById(pid);
         var turn = StartFixtureTurnAsync(process, settings, CancellationToken.None);
         if (await Task.WhenAny(ready, turn, Task.Delay(10000)) == turn) await turn;

@@ -7,7 +7,9 @@ param(
 
     [switch]$RequireSignature,
 
-    [switch]$TestGitWorker
+    [switch]$TestGitWorker,
+
+    [switch]$TestAppServerWorker
 )
 
 Set-StrictMode -Version Latest
@@ -171,6 +173,9 @@ try {
     $packageHash = (Get-FileHash -LiteralPath $resolvedVsix -Algorithm SHA256).Hash
     if ($TestGitWorker) {
         & (Join-Path $PSScriptRoot 'Test-GitWorker.ps1') -WorkerPath (Join-Path $extractPath 'git-worker/CodexGitWorker.exe')
+    }
+    if ($TestAppServerWorker) {
+        & (Join-Path $PSScriptRoot 'Test-AppServerWorker.ps1') -WorkerPath (Join-Path $extractPath 'git-worker/CodexGitWorker.exe')
     }
 
     Write-Output "VSIX=$resolvedVsix"

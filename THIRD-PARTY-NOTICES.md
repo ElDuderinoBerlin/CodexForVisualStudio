@@ -2,9 +2,9 @@
 
 Codex Community Connector includes the following third-party components in its distributed VSIX.
 
-## .NET runtime for the Git worker
+## .NET runtime for the Codex worker
 
-The self-contained Windows x64 Git worker includes the Microsoft .NET runtime.
+The self-contained Windows x64 worker for Git snapshots and App Server supervision includes the Microsoft .NET runtime.
 The VSIX ships the license and third-party notices from the exact runtime pack
 under `git-worker/DOTNET-LICENSE.txt` and `git-worker/DOTNET-THIRD-PARTY-NOTICES.txt`.
 

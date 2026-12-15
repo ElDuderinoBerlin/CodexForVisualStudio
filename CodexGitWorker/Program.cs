@@ -4,6 +4,9 @@ using CodexGitWorker;
 
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+if (args is ["app-server"]) return await AppServerProcess.RunAsync();
+if (args.Length != 0) return 2;
+
 try
 {
     using var workspace = new WorktreeDiff(Directory.GetCurrentDirectory());

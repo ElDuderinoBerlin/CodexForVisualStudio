@@ -67,6 +67,7 @@ public sealed class CodexProcessService : IDisposable
 
     private Process? _serverProcess;
     private StreamWriter? _serverInput;
+    private bool _serverIsSupervised;
     private TaskCompletionSource<bool>? _initializedTcs;
     private ActiveTurnState? _activeTurn;
     private string? _threadId;
@@ -1218,23 +1219,22 @@ public sealed class CodexProcessService : IDisposable
         }
 
         var arguments = BuildServerArguments(settings);
-        var startInfo = BuildStartInfo(executablePath, arguments, workingDirectory);
+        var serverInfo = BuildStartInfo(executablePath, arguments, workingDirectory);
+        var workerInfo = CodexWorkerProcess.CreateStartInfo(serverInfo.WorkingDirectory, CodexWorkerProcess.AppServerMode);
+        var launchInfo = workerInfo ?? serverInfo;
+        launchInfo.RedirectStandardInput = true;
+        launchInfo.RedirectStandardOutput = true;
+        launchInfo.RedirectStandardError = true;
+        launchInfo.UseShellExecute = false;
+        launchInfo.CreateNoWindow = true;
+        launchInfo.StandardOutputEncoding = Encoding.UTF8;
+        launchInfo.StandardErrorEncoding = Encoding.UTF8;
 
-        var psi = new ProcessStartInfo
+        var overrides = ReadEnvironmentVariables(settings.EnvironmentVariables);
+        if (workerInfo is null)
         {
-            FileName = startInfo.FileName,
-            WorkingDirectory = startInfo.WorkingDirectory,
-            Arguments = startInfo.Arguments,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        ApplyEnvironmentVariables(psi, settings.EnvironmentVariables);
+            foreach (var variable in overrides) launchInfo.EnvironmentVariables[variable.Key] = variable.Value;
+        }
 
         Process process;
         int processId;
@@ -1243,8 +1243,7 @@ public sealed class CodexProcessService : IDisposable
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CodexProcessService));
             generation = ++_serverGeneration;
-            process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-            process.Exited += (_, _) => FailPendingOperations(process, generation, GetLocalization().AppServerClosedUnexpectedly);
+            process = new Process { StartInfo = launchInfo };
             try
             {
                 process.Start();
@@ -1257,11 +1256,21 @@ public sealed class CodexProcessService : IDisposable
             }
 
             _serverProcess = process;
-            _serverInput = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false), 1024, true)
+            _serverIsSupervised = workerInfo is not null;
+            _serverInput = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false), 1024, false)
             {
                 AutoFlush = true,
                 NewLine = "\n"
             };
+            if (workerInfo is not null)
+            {
+                _serverInput.WriteLine(NewtonsoftJsonCompatibility.Serialize(new JObject
+                {
+                    ["fileName"] = serverInfo.FileName,
+                    ["arguments"] = serverInfo.Arguments,
+                    ["environment"] = JObject.FromObject(overrides)
+                }, Formatting.None));
+            }
         }
 
         _diagnostics.Write(
@@ -1270,7 +1279,8 @@ public sealed class CodexProcessService : IDisposable
             {
                 ["generation"] = generation,
                 ["processId"] = processId,
-                ["executable"] = Path.GetFileName(executablePath)
+                ["executable"] = Path.GetFileName(executablePath),
+                ["supervised"] = workerInfo is not null
             });
 
         _ = Task.Run(() => ReadStdoutLoopAsync(process, generation));
@@ -1281,9 +1291,8 @@ public sealed class CodexProcessService : IDisposable
     {
         try
         {
-            while (!process.StandardOutput.EndOfStream)
+            while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
-                var line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(line))
                 {
                     continue;
@@ -1307,6 +1316,8 @@ public sealed class CodexProcessService : IDisposable
                     PublishError("[" + GetLocalization().OutputTagAppServer + "] " + ex.Message + Environment.NewLine);
                 }
             }
+
+            FailPendingOperations(process, generation, GetLocalization().AppServerClosedUnexpectedly);
         }
         catch (Exception ex)
         {
@@ -4765,6 +4776,7 @@ public sealed class CodexProcessService : IDisposable
         List<TaskCompletionSource<JToken?>> pendingRequests;
         ActiveTurnState? turnState;
         StreamWriter? input;
+        bool supervised;
 
         lock (_syncRoot)
         {
@@ -4785,45 +4797,47 @@ public sealed class CodexProcessService : IDisposable
 
             turnState = _activeTurn;
             input = _serverInput;
+            supervised = _serverIsSupervised;
             _threadId = null;
             _threadConfigKey = null;
             _threadLoaded = false;
             _skillsCacheKey = null;
             _serverInput = null;
             _serverProcess = null;
+            _serverIsSupervised = false;
             _initializedTcs?.TrySetException(new InvalidOperationException(message));
         }
 
         try
         {
-            input?.Dispose();
-        }
-        catch
-        {
-        }
+            _diagnostics.Write(
+                "appserver.process.failed",
+                new JObject
+                {
+                    ["generation"] = generation,
+                    ["pendingRequestCount"] = pendingRequests.Count,
+                    ["message"] = message
+                });
 
-        _diagnostics.Write(
-            "appserver.process.failed",
-            new JObject
+            foreach (var pendingRequest in pendingRequests)
             {
-                ["generation"] = generation,
-                ["pendingRequestCount"] = pendingRequests.Count,
-                ["message"] = message
-            });
+                pendingRequest.TrySetException(new InvalidOperationException(message));
+            }
 
-        foreach (var pendingRequest in pendingRequests)
-        {
-            pendingRequest.TrySetException(new InvalidOperationException(message));
+            turnState?.OnError(message + Environment.NewLine);
+            turnState?.TrySetResult(1);
         }
-
-        turnState?.OnError(message + Environment.NewLine);
-        turnState?.TrySetResult(1);
+        finally
+        {
+            StopServerProcess(process, input, supervised);
+        }
     }
 
     private void RestartServer(bool clearConfig, long? expectedGeneration = null)
     {
         Process? process;
         StreamWriter? input;
+        bool supervised;
         List<TaskCompletionSource<JToken?>> pendingRequests;
 
         lock (_syncRoot)
@@ -4831,10 +4845,12 @@ public sealed class CodexProcessService : IDisposable
             if (expectedGeneration.HasValue && expectedGeneration.Value != _serverGeneration) return;
             process = _serverProcess;
             input = _serverInput;
+            supervised = _serverIsSupervised;
             pendingRequests = _pendingRequests.Values.Select(request => request.Completion).ToList();
             _pendingRequests.Clear();
             _serverProcess = null;
             _serverInput = null;
+            _serverIsSupervised = false;
             _initializedTcs = null;
             _threadId = null;
             _threadConfigKey = null;
@@ -4853,6 +4869,11 @@ public sealed class CodexProcessService : IDisposable
             pendingRequest.TrySetException(new InvalidOperationException(GetLocalization().AppServerClosedUnexpectedly));
         }
 
+        StopServerProcess(process, input, supervised);
+    }
+
+    private static void StopServerProcess(Process? process, StreamWriter? input, bool supervised)
+    {
         try
         {
             input?.Dispose();
@@ -4865,8 +4886,12 @@ public sealed class CodexProcessService : IDisposable
         {
             if (process is not null && !process.HasExited)
             {
-                process.Kill();
-                process.WaitForExit(2000);
+                // The worker observes stdin EOF and stops the server and its descendants.
+                if (!supervised || !process.WaitForExit(2000))
+                {
+                    process.Kill();
+                    process.WaitForExit(2000);
+                }
             }
         }
         catch
@@ -5531,8 +5556,9 @@ public sealed class CodexProcessService : IDisposable
         return @"\\?\" + path;
     }
 
-    private static void ApplyEnvironmentVariables(ProcessStartInfo psi, string environmentVariables)
+    private static Dictionary<string, string> ReadEnvironmentVariables(string environmentVariables)
     {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var line in environmentVariables.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
         {
             var separatorIndex = line.IndexOf('=');
@@ -5545,9 +5571,10 @@ public sealed class CodexProcessService : IDisposable
             var value = line.Substring(separatorIndex + 1).Trim();
             if (!string.IsNullOrWhiteSpace(key))
             {
-                psi.EnvironmentVariables[key] = value;
+                result[key] = value;
             }
         }
+        return result;
     }
 
     private static bool RequiresCommandShell(string executablePath)

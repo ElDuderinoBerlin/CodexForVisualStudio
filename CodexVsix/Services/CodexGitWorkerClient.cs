@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -19,24 +18,15 @@ internal sealed class CodexGitWorkerClient : IDisposable
 
     internal static async Task<CodexGitWorkerClient?> StartAsync(string root, CancellationToken cancellationToken)
     {
-        var directory = Path.GetDirectoryName(typeof(CodexGitWorkerClient).Assembly.Location)!;
-        var executable = Path.Combine(directory, "git-worker", "CodexGitWorker.exe");
-        if (!File.Exists(executable)) return null;
+        var startInfo = CodexWorkerProcess.CreateStartInfo(root);
+        if (startInfo is null) return null;
 
         CodexGitWorkerClient? client = null;
         var ready = false;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var process = Process.Start(new ProcessStartInfo(executable)
-            {
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                StandardOutputEncoding = Encoding.UTF8
-            });
+            var process = Process.Start(startInfo);
             if (process is null) return null;
             client = new CodexGitWorkerClient(process);
             ready = await client.ReadAsync(cancellationToken).ConfigureAwait(false) == "ready";
