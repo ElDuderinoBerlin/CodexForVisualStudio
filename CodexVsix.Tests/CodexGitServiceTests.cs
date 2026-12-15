@@ -373,6 +373,43 @@ public sealed class CodexGitServiceTests
         Assert.Equal(expectDiff ? 1 : 0, displayed);
     }
 
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task InlineBlockActionsUseTheSelectedLocationAndAccountForAnEarlierUndo(string newline)
+    {
+        using var directory = CreateRepositoryWithFeatureCommit();
+        const string patch = "--- a/tracked.txt\n+++ b/tracked.txt\n" +
+            "@@ -1,3 +1,4 @@\n first\n-old first\n+new first\n+added\n first end\n" +
+            "@@ -6,3 +7,3 @@\n second\n-old second\n+new second\n second end\n";
+        var file = Assert.Single(CodexDiffArtifactController.Parse(patch));
+        var blocks = file.ReadBlocks(CancellationToken.None);
+        Assert.Equal(2, blocks.Count);
+        var path = Path.Combine(directory.Path, file.Path);
+        var service = new CodexGitService();
+        string Lines(params string[] values) => string.Join(newline, values) + newline;
+        var edited = Lines("first", "new first", "added", "first end", "middle", "middle", "second", "new second", "second end",
+            "second", "new second", "second end");
+        File.WriteAllText(path, edited);
+
+        Task<string?> ApplyAsync(int block, int offset, bool reverse) =>
+            service.ApplyFileReviewAsync(directory.Path, blocks[block].CreatePatch(offset), reverse, _ => Task.FromResult(false), CancellationToken.None);
+
+        Assert.Null(await ApplyAsync(0, 0, reverse: true));
+        Assert.Null(await ApplyAsync(1, blocks[0].UndoLineDelta, reverse: true));
+        Assert.Equal(Lines("first", "old first", "first end", "middle", "middle", "second", "old second", "second end",
+            "second", "new second", "second end"), File.ReadAllText(path));
+        Assert.Null(await ApplyAsync(1, blocks[0].UndoLineDelta, reverse: false));
+        Assert.Null(await ApplyAsync(0, 0, reverse: false));
+        Assert.Equal(edited, File.ReadAllText(path));
+
+        var conflict = Lines("first", "new first", "added", "first end", "middle", "middle", "second", "manually edited", "second end",
+            "second", "new second", "second end");
+        File.WriteAllText(path, conflict);
+        Assert.NotNull(await ApplyAsync(1, 0, reverse: true));
+        Assert.Equal(conflict, File.ReadAllText(path));
+    }
+
     private static TemporaryDirectory CreateRepositoryWithFeatureCommit()
     {
         var directory = new TemporaryDirectory();

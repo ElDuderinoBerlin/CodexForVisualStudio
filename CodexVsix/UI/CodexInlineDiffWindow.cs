@@ -25,6 +25,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private static int _nextWindowId;
     private readonly DockPanel _layout = new();
     private readonly ComboBox _filePicker = new() { MinWidth = 180, MaxWidth = 430, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly ComboBox _blockPicker = new() { MinWidth = 125, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed };
     private readonly ContentControl _editor = new();
     private IComponentModel? _components;
     private CodexDiffArtifactController.PatchIndex? _patch;
@@ -38,9 +39,11 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private Button? _redoButton;
     private TextBlock? _status;
     private CodexDiffArtifactController.FileDiff? _file;
+    private IReadOnlyList<CodexDiffArtifactController.DiffBlock> _blocks = Array.Empty<CodexDiffArtifactController.DiffBlock>();
     private bool _canApplyInWorkspace;
     private bool _actionPending;
     private readonly Dictionary<string, string> _undonePatches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BlockReview> _blockReviews = new(StringComparer.Ordinal);
     private event Action? Closed;
 
     event Action? ICodexDiffWindow.Closed { add => Closed += value; remove => Closed -= value; }
@@ -72,7 +75,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         ThreadHelper.ThrowIfNotOnUIThread();
         _components = components;
         _keepButton = CreateButton("Keep", "Keep the current file contents and close this comparison");
-        _keepButton.Click += (_, _) => CloseComparison();
+        _keepButton.Click += (_, _) => KeepSelection();
         _undoButton = CreateButton("Undo", "Undo the displayed changes in this file");
         _redoButton = CreateButton("Redo", "Reapply the displayed changes in this file");
         _canApplyInWorkspace = applyAsync is not null;
@@ -84,13 +87,19 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0), TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         AutomationProperties.SetName(_filePicker, "Changed file");
+        AutomationProperties.SetName(_blockPicker, "Change block");
         _filePicker.SelectionChanged += (_, _) =>
         {
             if (!_updatingPicker) RenderSelectedAsync().FileAndForget("CodexVsix/RenderSelectedDiff");
         };
+        _blockPicker.SelectionChanged += (_, _) =>
+        {
+            if (!_updatingPicker) ShowSelection();
+        };
 
         var bar = new DockPanel { LastChildFill = true, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12, 6, 12, 6) };
         bar.Children.Add(_filePicker);
+        bar.Children.Add(_blockPicker);
         bar.Children.Add(_keepButton);
         bar.Children.Add(_undoButton);
         bar.Children.Add(_redoButton);
@@ -129,17 +138,32 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private async Task ApplyAsync(Func<CodexDiffArtifactController.FileDiff, bool, Task<string?>> apply, bool reverse)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        if (_closed || _actionPending || _file is not { CanUndo: true } file || reverse == IsUndone(file)) return;
+        if (_closed || _actionPending || _file is not { CanUndo: true } file) return;
+        if ((reverse ? _undoButton : _redoButton)?.IsEnabled != true) return;
+        var index = _blockPicker.SelectedIndex - 1;
+        var review = GetBlockReview(file);
+        var patch = file;
+        if (index >= 0)
+        {
+            var lineOffset = review.Undone.Where(undone => undone < index).Sum(undone => _blocks[undone].UndoLineDelta);
+            patch = _blocks[index].CreatePatch(lineOffset);
+        }
         _actionPending = true;
         UpdateActionButtons(null);
         _filePicker.IsEnabled = false;
+        _blockPicker.IsEnabled = false;
         try
         {
-            var error = await apply(file, reverse);
+            var error = await apply(patch, reverse);
             if (_closed) return;
             if (error is null)
             {
-                if (reverse) _undonePatches[file.Path] = file.Patch!;
+                if (index >= 0)
+                {
+                    if (reverse) review.Undone.Add(index);
+                    else review.Undone.Remove(index);
+                }
+                else if (reverse) _undonePatches[file.Path] = file.Patch!;
                 else _undonePatches.Remove(file.Path);
             }
             if (_status is not null) _status.Text = error ?? (reverse ? "Changes undone." : "Changes reapplied.");
@@ -152,6 +176,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         {
             _actionPending = false;
             _filePicker.IsEnabled = true;
+            _blockPicker.IsEnabled = true;
             UpdateActionButtons(_file);
             if (!_closed && !ReferenceEquals(_patch, _displayedPatch))
             {
@@ -167,10 +192,72 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var supported = _canApplyInWorkspace && !_actionPending && file?.CanUndo == true;
-        var undone = supported && IsUndone(file!);
-        if (_keepButton is not null) _keepButton.IsEnabled = !_actionPending;
+        var index = _blockPicker.SelectedIndex - 1;
+        var block = index >= 0;
+        var undone = false;
+        var keep = !_actionPending && !block;
+        if (supported)
+        {
+            var review = GetBlockReview(file!);
+            var fileUndone = IsUndone(file!);
+            if (block)
+            {
+                supported = !fileUndone && !review.Kept.Contains(index);
+                undone = review.Undone.Contains(index);
+                keep = supported && !undone;
+            }
+            else
+            {
+                supported = review.Undone.Count == 0 && review.Kept.Count == 0;
+                undone = fileUndone;
+            }
+        }
+        if (_keepButton is not null)
+        {
+            _keepButton.IsEnabled = keep;
+            _keepButton.ToolTip = block ? "Keep this change block" : "Keep the current file contents and close this comparison";
+        }
         if (_undoButton is not null) _undoButton.IsEnabled = supported && !undone;
-        if (_redoButton is not null) _redoButton.IsEnabled = undone;
+        if (_redoButton is not null) _redoButton.IsEnabled = supported && undone;
+    }
+
+    private BlockReview GetBlockReview(CodexDiffArtifactController.FileDiff file)
+    {
+        if (!_blockReviews.TryGetValue(file.Path, out var review) || !string.Equals(review.Patch, file.Patch, StringComparison.Ordinal))
+        {
+            review = new BlockReview(file.Patch);
+            _blockReviews[file.Path] = review;
+        }
+        return review;
+    }
+
+    private void KeepSelection()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var index = _blockPicker.SelectedIndex - 1;
+        if (index < 0)
+        {
+            CloseComparison();
+            return;
+        }
+        if (_file is null || _keepButton?.IsEnabled != true) return;
+        GetBlockReview(_file).Kept.Add(index);
+        UpdateActionButtons(_file);
+        if (_status is not null) _status.Text = "Block kept.";
+    }
+
+    private void ShowSelection()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (_file is not { } file || _components is null) return;
+        var index = _blockPicker.SelectedIndex - 1;
+        CreateViewer(_components, index >= 0 ? _blocks[index].Preview : file);
+        UpdateActionButtons(file);
+        if (_status is null) return;
+        var review = GetBlockReview(file);
+        if (review.Kept.Contains(index)) _status.Text = "Block kept.";
+        else if (IsUndone(file) || review.Undone.Contains(index)) _status.Text = "Changes undone.";
+        else _status.Text = string.Empty;
     }
 
     bool ICodexDiffWindow.IsOpen => !_closed;
@@ -188,6 +275,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         if (_patch is null || !_patch.Paths.SequenceEqual(patch.Paths, StringComparer.Ordinal))
         {
             foreach (var removed in _undonePatches.Keys.Except(patch.Paths, StringComparer.Ordinal).ToArray()) _undonePatches.Remove(removed);
+            foreach (var removed in _blockReviews.Keys.Except(patch.Paths, StringComparer.Ordinal).ToArray()) _blockReviews.Remove(removed);
             _updatingPicker = true;
             try
             {
@@ -212,6 +300,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         {
             ReleaseViewer();
             _file = null;
+            _blockPicker.Visibility = Visibility.Collapsed;
             UpdateActionButtons(null);
             return;
         }
@@ -225,13 +314,18 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
 
         using var source = new CancellationTokenSource();
         _pendingRender = source;
+        _blockPicker.IsEnabled = false;
         UpdateActionButtons(null);
         try
         {
-            var file = await Task.Run(() => patch.ReadFile(path, source.Token), source.Token).ConfigureAwait(false);
+            var (file, blocks) = await Task.Run(() =>
+            {
+                var diff = patch.ReadFile(path, source.Token);
+                return (diff, _canApplyInWorkspace ? diff?.ReadBlocks(source.Token) : null);
+            }, source.Token).ConfigureAwait(false);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(source.Token);
             if (_closed || file is null || _components is null) return;
-            if (_viewer is null || _file?.Path != path)
+            if (_viewer is null || _file?.Path != path || _blockPicker.SelectedIndex > 0)
             {
                 Caption = path;
                 CreateViewer(_components, file);
@@ -243,6 +337,15 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
                 ReplaceChangedText(buffers.BaseRightBuffer, _file.After, file.After);
             }
             _file = file;
+            _blocks = blocks ?? Array.Empty<CodexDiffArtifactController.DiffBlock>();
+            _updatingPicker = true;
+            try
+            {
+                _blockPicker.ItemsSource = new[] { "All changes" }.Concat(_blocks.Select(block => $"Block at line {block.Line}")).ToArray();
+                _blockPicker.SelectedIndex = 0;
+                _blockPicker.Visibility = _blocks.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            finally { _updatingPicker = false; }
             _displayedPatch = patch;
             if (!IsUndone(file)) _undonePatches.Remove(file.Path);
             UpdateActionButtons(file);
@@ -254,7 +357,11 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         finally
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            if (ReferenceEquals(_pendingRender, source)) _pendingRender = null;
+            if (ReferenceEquals(_pendingRender, source))
+            {
+                _pendingRender = null;
+                _blockPicker.IsEnabled = !_actionPending;
+            }
         }
     }
 
@@ -287,11 +394,14 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         {
             _layout.Children.Clear();
             _filePicker.ItemsSource = null;
+            _blockPicker.ItemsSource = null;
             _components = null;
             _keepButton = null;
             _undoButton = null;
             _redoButton = null;
             _undonePatches.Clear();
+            _blockReviews.Clear();
+            _blocks = Array.Empty<CodexDiffArtifactController.DiffBlock>();
             _status = null;
             _file = null;
             _patch = null;
@@ -301,6 +411,14 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
             handler?.Invoke();
             base.OnClose();
         }
+    }
+
+    private sealed class BlockReview
+    {
+        internal BlockReview(string? patch) => Patch = patch;
+        internal string? Patch { get; }
+        internal HashSet<int> Kept { get; } = new();
+        internal HashSet<int> Undone { get; } = new();
     }
 
     private void ReleaseViewer()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.15 - 2026-12-16
+
+- Review separate change blocks in the native diff with individual Keep, Undo and Redo actions.
+
 ## 1.3.14 - 2026-12-16
 
 - Open the native diff after an interrupted Codex turn when a shell command changed tracked or new files in the Git worktree.

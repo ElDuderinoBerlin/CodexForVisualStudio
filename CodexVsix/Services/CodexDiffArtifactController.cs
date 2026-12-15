@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace CodexVsix.Services;
@@ -176,19 +177,73 @@ internal sealed class CodexDiffArtifactController : IDisposable
 
     internal sealed class FileDiff
     {
-        internal FileDiff(string path, string before, string after, string? reversePatch)
+        internal FileDiff(string path, string before, string after, string? reversePatch, int? expectedLine = null)
         {
             Path = path;
             Before = before;
             After = after;
             Patch = reversePatch;
+            ExpectedLine = expectedLine;
         }
 
         internal string Path { get; }
         internal string Before { get; }
         internal string After { get; }
         internal string? Patch { get; }
+        internal int? ExpectedLine { get; }
         internal bool CanUndo => Patch is not null;
+
+        internal IReadOnlyList<DiffBlock> ReadBlocks(CancellationToken cancellationToken)
+        {
+            if (Patch is null) return Array.Empty<DiffBlock>();
+            var matches = Regex.Matches(Patch, @"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,[0-9]+)? @@", RegexOptions.Multiline);
+            if (matches.Count <= 1) return Array.Empty<DiffBlock>();
+            var blocks = new List<DiffBlock>(matches.Count);
+            for (var index = 0; index < matches.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var match = matches[index];
+                var end = index + 1 < matches.Count ? matches[index + 1].Index : Patch.Length;
+                var text = Patch.Substring(match.Index, end - match.Index);
+                var file = ReadSection(Path, true, text, cancellationToken);
+                if (!int.TryParse(match.Groups[1].Value, out var line) || line < 1 ||
+                    file.Before.Length == 0 || file.After.Length == 0 || file.Patch is null)
+                    return Array.Empty<DiffBlock>();
+                blocks.Add(new DiffBlock(line, file, text.Substring(text.IndexOf('\n') + 1)));
+            }
+            return blocks;
+        }
+    }
+
+    internal sealed class DiffBlock
+    {
+        private readonly string _body;
+        private readonly int _beforeCount;
+        private readonly int _afterCount;
+
+        internal DiffBlock(int line, FileDiff preview, string body)
+        {
+            Line = line;
+            Preview = preview;
+            _body = body;
+            _beforeCount = CountLines(preview.Before);
+            _afterCount = CountLines(preview.After);
+        }
+
+        internal int Line { get; }
+        internal FileDiff Preview { get; }
+        internal int UndoLineDelta => _beforeCount - _afterCount;
+
+        internal FileDiff CreatePatch(int lineOffset)
+        {
+            var line = Line + lineOffset;
+            var path = Preview.Path;
+            var patch = FormattableString.Invariant(
+                $"--- a/{path}\t\n+++ b/{path}\t\n@@ -{line},{_beforeCount} +{line},{_afterCount} @@\n{_body}");
+            return new FileDiff(path, Preview.Before, Preview.After, patch, expectedLine: line);
+        }
+
+        private static int CountLines(string text) => text.Count(character => character == '\n') + (text.EndsWith("\n", StringComparison.Ordinal) ? 0 : 1);
     }
 
     internal readonly struct PatchSection
