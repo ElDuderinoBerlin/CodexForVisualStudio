@@ -44,8 +44,8 @@ Das Chatfenster und das Einstellungsfenster erstellen eigene WebView-Bridges zum
 
 Der Host sendet die Gesprächs-ID mit jeder Statusmeldung. Das Verlaufsskript speichert den letzten Komprimierungsstatus global und prüft beim Anzeigen nicht, zu welchem Gespräch er gehört. Im JavaScript-Test mit simulierten Host-Nachrichten war die Schaltfläche für Gespräch B durch die laufende Komprimierung von A deaktiviert. Anschließend erschien in B die Erfolgsmeldung für A. [Statusmeldung des Hosts, Zeile 1081](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L1081) · [Anzeige und Nachrichtenverarbeitung, Zeile 225](CodexVsix/UI/CodexWebview/codex-visual-studio-history-guard.js#L225)
 
-- [ ] Den Status pro Gespräch speichern und beim Anzeigen ausschließlich den Status der angezeigten Gesprächs-ID verwenden.
-- [ ] Einen Gesprächswechsel während einer laufenden Komprimierung und eine verspätete Erfolgsmeldung als Regressionstest abdecken.
+- [x] ✅ Den Status pro Gespräch speichern und beim Anzeigen ausschließlich den Status der angezeigten Gesprächs-ID verwenden.
+- [x] ✅ Einen Gesprächswechsel während einer laufenden Komprimierung und eine verspätete Erfolgsmeldung als Regressionstest abdecken.
 
 ### R05 · P2 · Mehrere Visual-Studio-Instanzen können WebView-Einstellungen überschreiben
 

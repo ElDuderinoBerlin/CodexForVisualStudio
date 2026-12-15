@@ -8,7 +8,7 @@
     }
 
     let historyWindowState;
-    let historyCompactionState;
+    const compactionByThread = new Map();
 
     function getHistoryStrings() {
         const language = (document.documentElement.lang || navigator.language || 'en').toLowerCase();
@@ -222,7 +222,8 @@
             : formatHistoryText(strings.load, { count: historyWindowState.loadBatchSize || 20 });
         loadButton.disabled = historyWindowState.isLoading || historyWindowState.canLoadMore === false;
 
-        const isCompacting = historyCompactionState && historyCompactionState.isCompacting === true;
+        const historyCompactionState = compactionByThread.get(historyWindowState.threadId);
+        const isCompacting = historyCompactionState?.isCompacting === true;
         const compactButton = document.getElementById('codex-vs-history-compact');
         compactButton.textContent = isCompacting ? strings.compacting : strings.compact;
         compactButton.disabled = isCompacting;
@@ -246,9 +247,9 @@
             historyWindowState = data;
             updateHistoryWindow();
         }
-        if (data.type === 'history-compaction-state') {
-            historyCompactionState = data;
-            updateHistoryWindow();
+        if (data.type === 'history-compaction-state' && typeof data.threadId === 'string') {
+            compactionByThread.set(data.threadId, data);
+            if (data.threadId === historyWindowState?.threadId) updateHistoryWindow();
         }
     });
 
