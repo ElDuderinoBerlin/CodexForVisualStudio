@@ -10,6 +10,6 @@
 ## Phasen
 
 - [x] ✅ `turn/started`, `item/completed` mit Shell-Befehl und `turn/completed` simuliert. Der Host forderte automatisch genau einen Patch mit den Änderungen seit Turn-Beginn an. Der Patch enthielt die vorhandene lokale Änderung als Ausgangszustand und war für Undo geeignet.
-- [x] ✅ .NET-11-Worker als Self-contained-EXE für Windows x64 gebaut und direkt aus VSIX 1.3.10 gegen ein temporäres Git-Repository geprüft. Der Test bestätigt den Patch ab Turn-Beginn und einen unveränderten Git-Index. Die Tests für Undo und Redo mit LF und CRLF sind bestanden.
+- [x] ✅ .NET-11-Worker als Self-contained-EXE für Windows x64 gebaut und direkt aus VSIX 1.3.10 gegen ein temporäres Git-Repository geprüft. Der Test bestätigt den Patch ab Turn-Beginn und einen unveränderten Git-Index. Die Tests für Undo und Redo mit LF und CRLF sind bestanden. Die VSIX enthält die Lizenzdateien des gebündelten Runtime-Pakets.
 - [x] ✅ Geprüfte VSIX 1.3.10 unter `artifacts/CodexVsix.vsix` abgelegt. Die Kopie hat denselben SHA-256-Wert wie das Build-Paket. Der vorbereitete GitHub-Push-Workflow baut und prüft das Paket vor der Veröffentlichung als Vorabrelease.
 - [ ] In der regulären Visual-Studio-Instanz einen Codex-Turn mit Shell-Änderungen auslösen. Prüfen, ob der Inline-Diff von selbst erscheint, gelöschte Zeilen rot und hinzugefügte grün zeigt. Keep an einer Beispieldatei prüfen. An der anderen Undo, Redo und erneut Undo ausführen und die Dateistände vergleichen. [Code-Review](CODE-REVIEW.md#prüfung-der-regulären-visual-studio-installation)

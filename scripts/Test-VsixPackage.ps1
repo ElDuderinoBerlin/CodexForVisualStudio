@@ -40,6 +40,8 @@ try {
         "extension.vsixmanifest",
         "CodexVsix.dll",
         "git-worker/CodexGitWorker.exe",
+        "git-worker/DOTNET-LICENSE.txt",
+        "git-worker/DOTNET-THIRD-PARTY-NOTICES.txt",
         "CodexVsix.pkgdef",
         "Menus.ctmenu",
         "Newtonsoft.Json.dll",

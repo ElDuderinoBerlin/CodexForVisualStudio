@@ -1,6 +1,12 @@
 # Third-party notices
 
-Codex Community Connector includes the following third-party component in its distributed VSIX.
+Codex Community Connector includes the following third-party components in its distributed VSIX.
+
+## .NET runtime for the Git worker
+
+The self-contained Windows x64 Git worker includes the Microsoft .NET runtime.
+The VSIX ships the license and third-party notices from the exact runtime pack
+under `git-worker/DOTNET-LICENSE.txt` and `git-worker/DOTNET-THIRD-PARTY-NOTICES.txt`.
 
 ## OpenAI Codex official webview
 

@@ -12,4 +12,15 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
+
+  <Target Name="PublishDotnetNotices" AfterTargets="Publish">
+    <ItemGroup>
+      <_DotnetLicense Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT"
+                      Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <_DotnetThirdPartyNotices Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT"
+                                Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DotnetLicense)" DestinationFiles="$(PublishDir)DOTNET-LICENSE.txt" />
+    <Copy SourceFiles="@(_DotnetThirdPartyNotices)" DestinationFiles="$(PublishDir)DOTNET-THIRD-PARTY-NOTICES.txt" />
+  </Target>
 </Project>

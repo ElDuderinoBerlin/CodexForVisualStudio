@@ -74,6 +74,12 @@
       <VSIXSourceItem Include="$(_GitWorkerOutput)\CodexGitWorker.exe">
         <TargetPath>git-worker\CodexGitWorker.exe</TargetPath>
       </VSIXSourceItem>
+      <VSIXSourceItem Include="$(_GitWorkerOutput)\DOTNET-LICENSE.txt">
+        <TargetPath>git-worker\DOTNET-LICENSE.txt</TargetPath>
+      </VSIXSourceItem>
+      <VSIXSourceItem Include="$(_GitWorkerOutput)\DOTNET-THIRD-PARTY-NOTICES.txt">
+        <TargetPath>git-worker\DOTNET-THIRD-PARTY-NOTICES.txt</TargetPath>
+      </VSIXSourceItem>
     </ItemGroup>
   </Target>
 
