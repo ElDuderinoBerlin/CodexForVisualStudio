@@ -129,7 +129,7 @@ try {
     $moreInfo = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:MoreInfo", $namespaceManager)
     if ($identity.Id -cne 'ElDuderinoBerlin.CodexForVisualStudio' -or $identity.Publisher -cne 'Martin Martinsson' -or
         $displayName.InnerText -cne 'Codex Workbench for Visual Studio' -or
-        $moreInfo.InnerText -cne 'https://github.com/ElDuderinoBerlin/CodexForVisualStudio') {
+        $moreInfo.InnerText -cne 'https://github.com/ElDuderinoBerlin/CodexWorkbench') {
         throw "The packaged VSIX must use the fork's identity, publisher, display name and project URL."
     }
 

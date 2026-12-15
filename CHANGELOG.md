@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.20 - 2026-12-16
+
+- Update the extension and documentation links to the renamed CodexWorkbench GitHub repository.
+
 ## 1.3.19 - 2026-12-16
 
 - Use the Cortex logo for the Extension Manager, Visual Studio commands, and README.

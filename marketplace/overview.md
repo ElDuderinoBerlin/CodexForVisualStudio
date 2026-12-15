@@ -13,4 +13,4 @@ The extension uses the current Windows user's Codex sign-in or provider configur
 
 **Original author:** [Rodrigo Jager](https://rodrigojager.com/) · [Original project](https://github.com/rodrigojager/codex-visual-studio-extension)
 
-[Fork source and setup](https://github.com/ElDuderinoBerlin/CodexForVisualStudio) · [Releases](https://github.com/ElDuderinoBerlin/CodexForVisualStudio/releases)
+[Fork source and setup](https://github.com/ElDuderinoBerlin/CodexWorkbench) · [Releases](https://github.com/ElDuderinoBerlin/CodexWorkbench/releases)
