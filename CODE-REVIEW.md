@@ -110,7 +110,7 @@ Beim Schließen beendet das Toolfenster den nativen Viewer. Der Controller behä
 
 Für die Suche werden zuerst Dateimetadaten ermittelt. Danach lädt `GetReviewSearchAsync` für jede Datei sequenziell einen Einzeldiff. Auch die Anfrage für mehrere Einzeldiffs macht pro Pfad einen Aufruf und kann davor einen zusätzlichen Rename-Scan starten. Bei Branch-Diffs kann zusätzlich die Basis wiederholt aufgelöst werden. Damit wächst die Zahl der Prozessstarts mit den Dateien, auch wenn am Ende nur wenige Zeilen relevant sind. [Einzeldiffs und Suche, Zeile 569](CodexVsix/Services/CodexGitService.cs#L569) · [Diff-Argumente, Zeile 823](CodexVsix/Services/CodexGitService.cs#L823)
 
-- [ ] Basis einmal pro Anfrage ermitteln und zusammengehörige Patches mit wenigen Git-Aufrufen laden. Rename-Metadaten und Zuordnung der Suchtreffer gezielt als Regression prüfen.
+- [x] ✅ Die Git-Basis wird einmal pro Anfrage ermittelt. Ein Sammelaufruf liefert Patches und exakte Dateipfade. Bei fehlenden Rename-Metadaten kommt ein separater Rename-Scan hinzu. Elf Git-Tests bestanden. Der Git-Trace bestätigt einen Patch-Aufruf je Mehrdateien-Anfrage und Suche. Geprüft sind Umbenennungen, Binärdateien, Pfade mit Leerzeichen und Umlauten sowie die Zuordnung der Suchtreffer.
 
 ### R12 · P2 · Einzelne WebView-Einstellungen lösen vollständige Dateioperationen aus
 

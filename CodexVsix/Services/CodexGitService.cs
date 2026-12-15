@@ -573,6 +573,7 @@ internal sealed class CodexGitService
     {
         var source = ExtractString(values, "source") ?? "branch";
         var paths = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var unresolved = new HashSet<string>(StringComparer.Ordinal);
         if (values["files"] is JArray files)
         {
             foreach (var file in files.OfType<JObject>())
@@ -581,39 +582,50 @@ internal sealed class CodexGitService
                 if (path is not null)
                 {
                     paths[path] = ExtractString(file, "previousPath");
+                    if (file.Property("previousPath") is null) unresolved.Add(path);
+                    else unresolved.Remove(path);
                 }
             }
         }
         foreach (var path in ExtractStringArray(values["paths"]))
         {
-            if (!paths.ContainsKey(path)) paths.Add(path, null);
-        }
-
-        if (paths.Values.Any(previousPath => previousPath is null))
-        {
-            var scan = (JObject)values.DeepClone();
-            scan.Remove("paths");
-            var arguments = await BuildDiffArgumentsAsync(cwd, scan, source, cancellationToken).ConfigureAwait(false);
-            if (arguments is not null)
+            if (!paths.ContainsKey(path))
             {
-                var nameStatus = await RunGitAsync(cwd, new[] { "diff", "--find-renames", "--name-status", "-z" }
-                    .Concat(HideWhitespaceArguments(scan)).Concat(arguments), cancellationToken).ConfigureAwait(false);
-                if (nameStatus.Success)
-                {
-                    foreach (var rename in ParseNameStatus(nameStatus.Stdout).OfType<JObject>())
-                    {
-                        var path = ExtractString(rename, "path");
-                        var previous = ExtractString(rename, "previousPath");
-                        if (path is not null && previous is not null && paths.ContainsKey(path)) paths[path] = previous;
-                    }
-                }
+                paths.Add(path, null);
+                unresolved.Add(path);
             }
         }
 
         var diffs = new JObject();
+        if (paths.Count == 0) return new JObject { ["source"] = source, ["diffs"] = diffs };
+
+        var revision = await BuildDiffRevisionArgumentsAsync(cwd, values, source, cancellationToken).ConfigureAwait(false);
+        if (revision is not null && unresolved.Count > 0)
+        {
+            var nameStatus = await RunGitAsync(cwd,
+                new[] { "diff", "--find-renames", "--diff-filter=R", "--name-status", "-z" }
+                    .Concat(HideWhitespaceArguments(values)).Concat(revision), cancellationToken).ConfigureAwait(false);
+            if (nameStatus.Success)
+            {
+                foreach (var rename in ParseNameStatus(nameStatus.Stdout).OfType<JObject>())
+                {
+                    var path = ExtractString(rename, "path");
+                    if (path is not null && unresolved.Contains(path)) paths[path] = ExtractString(rename, "previousPath");
+                }
+            }
+        }
+
+        var comparisonPaths = paths.Keys.Concat(paths.Values.OfType<string>()).Distinct(StringComparer.Ordinal).ToList();
+        // Windows command lines are limited to 32,767 characters, including quoting.
+        if (comparisonPaths.Sum(path => (long)QuoteArgument(path).Length + 1) > 20000) comparisonPaths.Clear();
+        var patches = revision is null ? null : await GetReviewPatchesAsync(
+            cwd, values, revision, comparisonPaths, cancellationToken).ConfigureAwait(false);
         foreach (var entry in paths)
         {
-            diffs[entry.Key] = await GetSingleFileDiffAsync(cwd, values, entry.Key, entry.Value, cancellationToken).ConfigureAwait(false);
+            var patch = patches is not null && patches.TryGetValue(entry.Key, out var text) ? text : string.Empty;
+            diffs[entry.Key] = patches is null
+                ? new JObject { ["type"] = "error", ["error"] = new JObject { ["type"] = "unknown" } }
+                : new JObject { ["type"] = "success", ["diff"] = patch, ["diffBytes"] = Encoding.UTF8.GetByteCount(patch) };
         }
         return new JObject { ["source"] = source, ["diffs"] = diffs };
     }
@@ -638,22 +650,15 @@ internal sealed class CodexGitService
             };
         }
 
-        var files = await GetReviewFilesAsync(cwd, values, cancellationToken).ConfigureAwait(false) ?? new JArray();
+        var revision = await BuildDiffRevisionArgumentsAsync(cwd, values, source, cancellationToken).ConfigureAwait(false);
+        var patches = revision is null ? null : await GetReviewPatchesAsync(
+            cwd, values, revision, ExtractStringArray(values["paths"]), cancellationToken).ConfigureAwait(false);
         var matches = new JArray();
         var total = 0;
-        foreach (var file in files.OfType<JObject>())
+        foreach (var file in patches ?? new Dictionary<string, string>())
         {
-            var path = file["path"]?.Value<string>();
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                continue;
-            }
-            var diff = await GetSingleFileDiffAsync(cwd, values, path!, ExtractString(file, "previousPath"), cancellationToken).ConfigureAwait(false);
-            if (diff["type"]?.Value<string>() != "success")
-            {
-                continue;
-            }
-            var lines = (diff["diff"]?.Value<string>() ?? string.Empty).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+            cancellationToken.ThrowIfCancellationRequested();
+            var lines = file.Value.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
             for (var index = 0; index < lines.Length; index++)
             {
                 if (lines[index].IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
@@ -663,7 +668,7 @@ internal sealed class CodexGitService
                 total++;
                 if (matches.Count < 200)
                 {
-                    matches.Add(new JObject { ["path"] = path, ["lineNumber"] = index + 1, ["line"] = lines[index] });
+                    matches.Add(new JObject { ["path"] = file.Key, ["lineNumber"] = index + 1, ["line"] = lines[index] });
                 }
             }
         }
@@ -791,33 +796,55 @@ internal sealed class CodexGitService
         return files;
     }
 
-    private async Task<JObject> GetSingleFileDiffAsync(
+    private static async Task<Dictionary<string, string>?> GetReviewPatchesAsync(
         string cwd,
         JObject values,
-        string path,
-        string? previousPath,
+        IEnumerable<string> revision,
+        IReadOnlyCollection<string> paths,
         CancellationToken cancellationToken)
     {
-        var scopedValues = (JObject)values.DeepClone();
-        scopedValues["paths"] = string.IsNullOrEmpty(previousPath) ? new JArray(path) : new JArray(previousPath!, path);
-        var source = ExtractString(scopedValues, "source") ?? "branch";
-        var arguments = await BuildDiffArgumentsAsync(cwd, scopedValues, source, cancellationToken).ConfigureAwait(false);
-        if (arguments is null)
-        {
-            return new JObject { ["type"] = "error", ["error"] = new JObject { ["type"] = "unknown" } };
-        }
         var result = await RunGitAsync(
             cwd,
-            new[] { "diff" }.Concat(HideWhitespaceArguments(scopedValues)).Concat(new[] { "--find-renames" }).Concat(arguments),
+            new[] { "diff", "--patch-with-raw", "-z", "--find-renames", "--no-color", "--no-ext-diff" }
+                .Concat(HideWhitespaceArguments(values)).Concat(revision).Concat(BuildPathArguments(paths)),
             cancellationToken).ConfigureAwait(false);
-        return result.Success
-            ? new JObject
+        return result.Success ? ReadReviewPatches(result.Stdout, cancellationToken) : null;
+    }
+
+    private static Dictionary<string, string>? ReadReviewPatches(string output, CancellationToken cancellationToken)
+    {
+        var patches = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (output.Length == 0) return patches;
+        var boundary = output.IndexOf("\0\0", StringComparison.Ordinal);
+        if (boundary < 0) return null;
+
+        // Raw records and patch sections use the same diff order. NUL-delimited paths
+        // supply the exact names even when the patch header uses Git's C quoting.
+        var metadata = output.Substring(0, boundary).Split('\0');
+        var start = boundary + 2;
+        for (var index = 0; index < metadata.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = metadata[index++];
+            var status = row.LastIndexOf(' ') + 1;
+            if (row.Length <= status || index >= metadata.Length) return null;
+            var path = metadata[index++];
+            if (row[status] == 'R' || row[status] == 'C')
             {
-                ["type"] = "success",
-                ["diff"] = result.Stdout,
-                ["diffBytes"] = Encoding.UTF8.GetByteCount(result.Stdout)
+                if (index >= metadata.Length) return null;
+                path = metadata[index++];
             }
-            : new JObject { ["type"] = "error", ["error"] = new JObject { ["type"] = "unknown" } };
+
+            const string header = "diff --git ";
+            if (output.Length - start < header.Length
+                || string.CompareOrdinal(output, start, header, 0, header.Length) != 0) return null;
+            var next = output.IndexOf("\ndiff --git ", start, StringComparison.Ordinal);
+            var end = next < 0 ? output.Length : next + 1;
+            patches[path] = output.Substring(start, end - start);
+            start = end;
+        }
+
+        return start == output.Length ? patches : null;
     }
 
     private async Task<List<string>?> BuildDiffArgumentsAsync(
@@ -826,33 +853,37 @@ internal sealed class CodexGitService
         string source,
         CancellationToken cancellationToken)
     {
-        var paths = ExtractStringArray(values["paths"]);
-        var pathArguments = paths.Count > 0
-            ? new[] { "--" }.Concat(paths).ToList()
-            : new List<string>();
+        var revision = await BuildDiffRevisionArgumentsAsync(cwd, values, source, cancellationToken).ConfigureAwait(false);
+        return revision?.Concat(BuildPathArguments(ExtractStringArray(values["paths"]))).ToList();
+    }
+
+    private static IEnumerable<string> BuildPathArguments(IReadOnlyCollection<string> paths) =>
+        paths.Count > 0 ? new[] { "--" }.Concat(paths) : Array.Empty<string>();
+
+    private async Task<string[]?> BuildDiffRevisionArgumentsAsync(
+        string cwd, JObject values, string source, CancellationToken cancellationToken)
+    {
         if (source == "staged")
         {
-            return new[] { "--cached" }.Concat(pathArguments).ToList();
+            return new[] { "--cached" };
         }
         if (source == "unstaged")
         {
-            return pathArguments;
+            return Array.Empty<string>();
         }
         if (source == "commit")
         {
             var commit = ExtractString(values, "commitSha", "commit", "sha");
-            return commit is null ? null : new[] { commit + "^!" }.Concat(pathArguments).ToList();
+            return commit is null ? null : new[] { commit + "^!" };
         }
         var commitSha = ExtractString(values, "commitSha", "commit", "sha");
         if (commitSha is not null)
         {
-            return new[] { commitSha + "..HEAD" }.Concat(pathArguments).ToList();
+            return new[] { commitSha + "..HEAD" };
         }
         var baseBranch = ExtractString(values, "baseBranch", "base", "upstream")
             ?? await DefaultBranchAsync(cwd, cancellationToken).ConfigureAwait(false);
-        return baseBranch is null
-            ? new[] { "HEAD" }.Concat(pathArguments).ToList()
-            : new[] { baseBranch + "...HEAD" }.Concat(pathArguments).ToList();
+        return new[] { baseBranch is null ? "HEAD" : baseBranch + "...HEAD" };
     }
 
     private static IEnumerable<string> HideWhitespaceArguments(JObject values)

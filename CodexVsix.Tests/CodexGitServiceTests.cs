@@ -259,6 +259,40 @@ public sealed class CodexGitServiceTests
     [Theory]
     [InlineData("\n")]
     [InlineData("\r\n")]
+    public async Task BatchedReviewKeepsDiffsAndSearchMatchesWithTheirFiles(string newline)
+    {
+        using var directory = CreateRepositoryWithFeatureCommit();
+        File.WriteAllText(Path.Combine(directory.Path, "Datei ü.txt"), "file baseline" + newline);
+        File.WriteAllBytes(Path.Combine(directory.Path, "binary.dat"), new byte[] { 0, 1, 2, 3 });
+        RunGit(directory.Path, "add .");
+        RunGit(directory.Path, "commit -m baseline");
+        RunGit(directory.Path, "mv tracked.txt \"renamed file.txt\"");
+        File.WriteAllText(Path.Combine(directory.Path, "Datei ü.txt"), "unique match" + newline);
+        File.WriteAllBytes(Path.Combine(directory.Path, "binary.dat"), new byte[] { 0, 5, 6, 7 });
+        RunGit(directory.Path, "add .");
+
+        var service = new CodexGitService();
+        var values = new JObject
+        {
+            ["source"] = "staged",
+            ["paths"] = new JArray("Datei ü.txt", "renamed file.txt", "binary.dat", "missing.txt")
+        };
+        var diffs = (await service.HandleWorkerRequestAsync("review-diff", values, directory.Path, CancellationToken.None))?["diffs"];
+        Assert.Contains("rename from tracked.txt", diffs?["renamed file.txt"]?["diff"]?.Value<string>());
+        Assert.Contains("Binary files", diffs?["binary.dat"]?["diff"]?.Value<string>());
+        Assert.Contains("unique match", diffs?["Datei ü.txt"]?["diff"]?.Value<string>());
+        Assert.Equal("", diffs?["missing.txt"]?["diff"]?.Value<string>());
+        values["query"] = "unique match";
+        var search = await service.HandleWorkerRequestAsync("review-search", values, directory.Path, CancellationToken.None);
+        var match = Assert.Single(Assert.IsType<JArray>(search?["matches"]));
+        Assert.Equal("Datei ü.txt", match["path"]?.Value<string>());
+        Assert.Equal("+unique match", match["line"]?.Value<string>());
+        Assert.Equal(1, search?["totalMatches"]?.Value<int>());
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
     public async Task InlineUndoRevertsOnlyTheDisplayedHunkAndRejectsADivergentChange(string newline)
     {
         using var directory = CreateRepositoryWithFeatureCommit();
