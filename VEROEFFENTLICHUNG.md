@@ -33,6 +33,8 @@ if ($LASTEXITCODE -ne 0) { throw 'VSIX-Build fehlgeschlagen.' }
 - [ ] Die erzeugte `CodexVsix/CodexVsix.vsix` in einer regulären Visual-Studio-Instanz installieren. In einem Git-Testprojekt einen Codex-Turn mit Shell-Änderungen auslösen. Gelöschte Zeilen müssen rot und hinzugefügte grün erscheinen. **Keep** muss den aktuellen Dateiinhalt erhalten, **Undo** den vorherigen Inhalt wiederherstellen und **Redo** die angezeigte Änderung erneut anwenden.
 - [ ] Die für das Release vorgesehenen Visual-Studio-Versionen prüfen. Das Paket ist für x64 ausgelegt. Der aktuelle Stand und die Ergebnisse der regulären Installation stehen im [Code-Review](CODE-REVIEW.md#prüfung-der-regulären-visual-studio-installation).
 
+Falls beim Doppelklick auf die `.vsix` ein Konsolenfenster erscheint, `VSIXInstaller.exe` aus `Common7/IDE` der Visual-Studio-Installation direkt mit dem Pfad zur VSIX starten. Auf diesem Rechner gibt es dafür die Verknüpfung `artifacts/CodexVsix installieren.lnk`. Der normale Installationsdialog bleibt verfügbar. [Microsoft Learn zum VSIX-Installer](https://learn.microsoft.com/en-us/archive/msdn-magazine/2017/august/visual-studio-creating-extensions-for-multiple-visual-studio-versions)
+
 ## 3. VSIX über GitHub bereitstellen
 
 - [ ] Den geprüften Stand committen und nach der vereinbarten Fünferregel pushen. Sobald der [Push-Workflow](.github/workflows/vsix-push-release.yml) im gepushten Branch enthalten ist, baut und prüft GitHub Actions die VSIX bei jedem Branch-Push. Im Repository müssen Actions aktiviert sein und das Workflow-Token muss Releases anlegen dürfen.
