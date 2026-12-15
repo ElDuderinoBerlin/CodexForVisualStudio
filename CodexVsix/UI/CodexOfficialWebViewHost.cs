@@ -675,6 +675,32 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         NavigateTo("/", focusComposer: true);
     }
 
+    internal async Task<bool> AppendComposerAsync(string text)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_lifetimeCts.Token);
+        if (!_ready || _disposed || WebView.CoreWebView2 is not { } browser) return false;
+        var literal = new JValue(text).ToString(Formatting.None);
+        var result = await browser.ExecuteScriptAsync("""
+            (text => {
+                const editors = [...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')]
+                    .filter(editor => editor.getClientRects().length > 0);
+                if (editors.length !== 1) return false;
+                const editor = editors[0];
+                editor.focus();
+                if (document.activeElement !== editor) return false;
+                const selection = document.getSelection();
+                if (!selection) return false;
+                const range = document.createRange();
+                range.selectNodeContents(editor);
+                range.collapse(false);
+                selection.removeAllRanges();
+                selection.addRange(range);
+                return document.execCommand('insertText', false, (editor.textContent ? '\n\n' : '') + text);
+            })
+            """ + "(" + literal + ")").ConfigureAwait(false);
+        return result == "true";
+    }
+
     public void StartNewConversation()
     {
         _bridge.HideHistoryWindow();
@@ -1124,6 +1150,21 @@ internal static class CodexOfficialWebViewHostRegistry
         RunOnUiThreadAsync(() => host.PrefillComposer(text), "PrefillComposer")
             .FileAndForget("CodexVsix/OfficialWebViewPrefillComposer");
         return true;
+    }
+
+    internal static async Task<bool?> TryAppendComposerAsync(string text)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (!TryGet(out var host))
+            return CodexRendererCoordinator.Shared.CurrentRenderer == CodexRendererKind.ClassicWpf ? (bool?)null : false;
+        try
+        {
+            return await host.AppendComposerAsync(text);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     public static bool TryStartNewConversation()

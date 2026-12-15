@@ -53,6 +53,14 @@
           <LocCanonicalName>CodexForVisualStudio.OpenSettings</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidCodexCommandSet" id="AttachTextToCodexCommand" priority="0x0140" type="Button">
+        <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
+        <Strings>
+          <ButtonText>Attach Text File to Codex...</ButtonText>
+          <CommandName>CodexForVisualStudio.AttachTextFile</CommandName>
+          <LocCanonicalName>CodexForVisualStudio.AttachTextFile</LocCanonicalName>
+        </Strings>
+      </Button>
       <Button guid="guidCodexCommandSet" id="ImplementTodoCommand" priority="0x0100" type="Button">
         <Parent guid="guidCodexCommandSet" id="CodexEditorContextGroup" />
         <Icon guid="guidImages" id="bmpPic1" />
@@ -114,6 +122,7 @@
       <IDSymbol name="ReviewSelectionCommand" value="0x0105" />
       <IDSymbol name="ImplementTodoCommand" value="0x0106" />
       <IDSymbol name="OpenCodexSettingsCommand" value="0x0107" />
+      <IDSymbol name="AttachTextToCodexCommand" value="0x0108" />
     </GuidSymbol>
     <GuidSymbol name="guidImages" value="{7BC2A5B9-7BC4-44AD-BF73-4D8C4634D7A7}">
       <IDSymbol name="bmpPic1" value="1" />

@@ -3,6 +3,7 @@
 ## 1.3.15 - 2026-12-16
 
 - Review separate change blocks in the native diff with individual Keep, Undo and Redo actions.
+- Preview a local text file and add its contents or a selection to the current chat draft.
 
 ## 1.3.14 - 2026-12-16
 

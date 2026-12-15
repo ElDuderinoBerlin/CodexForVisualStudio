@@ -127,7 +127,7 @@ Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle T
 ## Dateien zum Chat und Funktionslücken
 
 - **Schon verfügbar** · Im Projektmappen-Explorer fügt **Add File to Codex Thread** den Pfad der ausgewählten Datei ein. Das klassische „Datei hinzufügen“ setzt für Nicht-Bilder eine `@`-Referenz in die Eingabe. Über **Add to Codex Thread** kann markierter Quelltext als Inhalt mitgeschickt werden. Unterstützte Bilder werden als Bildinhalt übertragen. [Dateikontext](CodexVsix/CodexIdeCommands.cs#L196) · [Auswahl als Code](CodexVsix/CodexIdeCommands.cs#L168) · [Anhänge im klassischen Chat](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L1946)
-- **Dokumente als echte Anhänge** · Für PDF, DOCX und andere Nicht-Bilder fehlt ein eigener Anhangspfad mit Inhaltsvorschau, Größenlimit und sichtbarem Übertragungsstatus. Der WebView-Picker liefert Pfad und Dateiname. [Picker-Ergebnis](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L2078)
+- **Textdateien mit Vorschau** · TXT, LOG, Markdown, JSON und CSV lassen sich als Inhalt oder Auswahl in den Chatentwurf übernehmen. PDF und DOCX bleiben Dateireferenzen. [Textanhang](CodexVsix/Services/CodexTextAttachment.cs)
 - **Gezieltes Undo** · Für mehrere Änderungsblöcke in einer bearbeiteten Datei gibt es eine Blockauswahl mit Keep, Undo und Redo. Hinzugefügte, gelöschte oder umbenannte Dateien werden angezeigt, für sie ist Undo im Vergleich deaktiviert. [Patch-Auswahl](CodexVsix/Services/CodexDiffArtifactController.cs#L110) · [Keep/Undo im Editor](CodexVsix/UI/CodexInlineDiffWindow.cs#L65)
 - **Git-Live-Aktualisierung und Worktree-Zuordnung** · Die Worker-Aufrufe `watch-repo` und `set-worktree-owner-thread` liefern Erfolgsantworten, ohne einen Watcher oder eine dauerhafte Zuordnung zu verwalten. [Git-Worker, Zeile 341](CodexVsix/Services/CodexGitService.cs#L341)
 - **Cloud-Aufgaben** · Die Erweiterung zeigt den lokalen Verlauf. Eine vollständige Cloud-Aufgabenansicht ist nicht integriert. [Funktionsübersicht](README.md#codex-inside-visual-studio)
@@ -147,3 +147,7 @@ Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle T
 ## Phase 8 · Aktionen pro Änderungsblock
 
 - [x] ✅ Keep, Undo und Redo für einzelne Blöcke in einer bearbeiteten Datei ergänzt. Git-Tests mit LF und CRLF prüfen unabhängige Aktionen, verschobene Zeilen nach einem früheren Undo und den Schutz einer manuellen Änderung bei doppeltem Kontext. Im Release-Testlauf waren 227 Tests erfolgreich.
+
+## Phase 9 · Textdateien mit Vorschau
+
+- [x] ✅ Textauswahl vor der Übernahme in den Chatentwurf ergänzt. Sechs Regressionstests prüfen unterstützte Formate, Unicode und Einrückung, die Begrenzung großer Vorschauen und die Ablehnung von Binärdaten. Im Release-Testlauf waren 233 Tests erfolgreich.

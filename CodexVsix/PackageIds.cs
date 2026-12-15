@@ -10,4 +10,5 @@ internal static class PackageIds
     public const int ReviewSelectionCommand = 0x0105;
     public const int ImplementTodoCommand = 0x0106;
     public const int OpenCodexSettingsCommand = 0x0107;
+    public const int AttachTextToCodexCommand = 0x0108;
 }

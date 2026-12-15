@@ -8,6 +8,7 @@ using CodexVsix.UI;
 using CodexVsix.ViewModels;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.Win32;
 
 namespace CodexVsix;
 
@@ -26,6 +27,7 @@ internal sealed class CodexIdeCommands
         AddCommand(commandService, PackageIds.ReviewSelectionCommand, ExecuteReviewSelectionAsync);
         AddCommand(commandService, PackageIds.ImplementTodoCommand, ExecuteImplementTodoAsync);
         AddCommand(commandService, PackageIds.OpenCodexSettingsCommand, ExecuteOpenSettingsAsync);
+        AddCommand(commandService, PackageIds.AttachTextToCodexCommand, ExecuteAttachTextAsync);
     }
 
     public static async Task InitializeAsync(AsyncPackage package)
@@ -158,6 +160,37 @@ internal sealed class CodexIdeCommands
         CodexToolWindowManager.ShowSettingsToolWindow("agent");
     }
 
+    private async Task ExecuteAttachTextAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+        var picker = new OpenFileDialog
+        {
+            Title = "Attach a text file to Codex",
+            Filter = "Text files|*.txt;*.log;*.md;*.json;*.csv"
+        };
+        if (picker.ShowDialog() != true) return;
+
+        try
+        {
+            var attachment = await CodexTextAttachment.ReadAsync(picker.FileName).ConfigureAwait(false);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+            var preview = new CodexTextAttachmentDialog(attachment);
+            if (preview.ShowModal() != true) return;
+
+            var viewModel = await ShowCodexAsync();
+            var draft = "File: " + attachment.Name + Environment.NewLine + Environment.NewLine
+                + BuildFencedCode(attachment.Name, preview.SelectedText, preserveWhitespace: true);
+            var appended = await CodexOfficialWebViewHostRegistry.TryAppendComposerAsync(draft);
+            if (appended is null) viewModel.AppendComposerContextFromIdeCommand(draft);
+            else if (!appended.Value) ShowMessage("Open an editable Codex conversation and try attaching the file again.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+            ShowMessage("Could not read the text attachment. " + ex.Message);
+        }
+    }
+
     private async Task<CodexToolWindowViewModel> ShowCodexAsync()
     {
         await CodexToolWindowManager.ShowMainToolWindowAsync();
@@ -212,10 +245,10 @@ internal sealed class CodexIdeCommands
         return FormatFileMention(_solutionContextService.FormatPathForPrompt(workingDirectory, activeDocument!));
     }
 
-    private static string BuildFencedCode(string path, string content)
+    private static string BuildFencedCode(string path, string content, bool preserveWhitespace = false)
     {
         var language = GetFenceLanguage(path);
-        var normalizedContent = (content ?? string.Empty).Trim();
+        var normalizedContent = preserveWhitespace ? content : content.Trim();
         var longestBacktickRun = 0;
         var currentRun = 0;
         foreach (var character in normalizedContent)
