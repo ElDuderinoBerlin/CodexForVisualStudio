@@ -88,3 +88,52 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 - [x] ✅ Rot-grünen Inline-Vergleich mit **Keep** und **Undo** im experimentellen Visual Studio 2026 gesichtet. Die Test-VSIX leitete einen synthetischen Unified Diff durch die reguläre WebView-Bridge. Keep ließ die Beispieldatei unverändert. Undo nahm die gezeigte Änderung zurück. Für bestehende lokale Dateien ist Undo verfügbar, wenn die Datei gespeichert ist und der Rückwärts-Patch noch passt. Hinzugefügte, gelöschte oder umbenannte Dateien lassen sich in der Ansicht prüfen.
 
 **Abschlussprüfung für 1.3.9** · 210 Release-Tests bestanden. Der Node.js-Verlaufstest und die VSIX-Paketprüfung waren erfolgreich. Die bereitgestellte Release-VSIX enthält das reguläre Produkt ohne den temporären Host-Testaufbau.
+
+## Phase 6 · Performance-Review für 1.3.9
+
+Geprüft wurden der native Inline-Vergleich, die Git-Review-Suche, die WebView-Nachrichten und der Dateikontext. Die Messung unten betrifft den Parser im Release-Build. Für die übrigen Befunde ist der Aufwand aus den Aufrufpfaden abgeleitet. Messwerte für die Reaktionszeit im Visual-Studio-Host stehen aus.
+
+### R09 · P2 · Große Patches belasten beim Öffnen den UI-Thread
+
+Der Host wechselt vor dem Parsen in den UI-Thread. `show-diff` verarbeitet dort den gesamten Patch und erstellt pro Datei einen nativen Vergleichstab. `update-diff-if-open` parst denselben Patchumfang auch bei nur einem offenen Tab und ersetzt anschließend beide vollständigen Textpuffer. Je 15 synthetische, aufgewärmte Parserläufe ergaben im Median 0,15 ms für 10 Dateien, 1,17 ms für 100 Dateien und 17,71 ms für 500 Dateien mit je 100 hinzugefügten Zeilen. Bei 500 Dateien wurden dabei rund 21,8 MiB allokiert. Das Erstellen von Editor-Tabs, die WPF-Darstellung und der WebView-Transport sind darin nicht enthalten. [Bridge, Zeile 270](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L270) · [Tab-Erzeugung und Parser, Zeile 19](CodexVsix/Services/CodexDiffArtifactController.cs#L19) · [Pufferaktualisierung, Zeile 121](CodexVsix/UI/CodexInlineDiffWindow.cs#L121)
+
+- [ ] Patch außerhalb des UI-Threads analysieren und zunächst nur den gewählten Dateivergleich laden. Updates pro Gespräch bündeln und unveränderte Textpuffer überspringen.
+- [ ] Öffnen und wiederholtes Aktualisieren mit 10, 100 und 500 Dateien im Host messen. Zeit bis zur ersten sichtbaren Änderung und UI-Unterbrechungen erfassen.
+
+### R10 · P2 · Geschlossene Vergleichsfenster bleiben im Controller referenziert
+
+Beim Schließen beendet das Toolfenster den nativen Viewer. Der Controller behält seinen Eintrag und das Toolfenster bis zu einem passenden Folgeaufruf. Ein späteres Update ohne denselben Dateipfad überspringt sogar die Prüfung. Dadurch kann eine lange Sitzung frühere Fenster samt Dateiausschnitten und WPF-Elementen behalten. [Fensterregistrierung und Aktualisierung, Zeile 11](CodexVsix/Services/CodexDiffArtifactController.cs#L11) · [Schließen des Viewers, Zeile 147](CodexVsix/UI/CodexInlineDiffWindow.cs#L147)
+
+- [ ] Geschlossene Fenster beim Schließereignis aus der Registry nehmen und die Dateiausschnitte sowie UI-Referenzen lösen. Nach 100 Öffnen-/Schließen-Zyklen prüfen, dass die Registry wieder auf Ausgangsgröße fällt.
+
+### R11 · P2 · Die Review-Suche startet pro Datei einen Git-Prozess
+
+Für die Suche werden zuerst Dateimetadaten ermittelt. Danach lädt `GetReviewSearchAsync` für jede Datei sequenziell einen Einzeldiff. Auch die Anfrage für mehrere Einzeldiffs macht pro Pfad einen Aufruf und kann davor einen zusätzlichen Rename-Scan starten. Bei Branch-Diffs kann zusätzlich die Basis wiederholt aufgelöst werden. Damit wächst die Zahl der Prozessstarts mit den Dateien, auch wenn am Ende nur wenige Zeilen relevant sind. [Einzeldiffs und Suche, Zeile 569](CodexVsix/Services/CodexGitService.cs#L569) · [Diff-Argumente, Zeile 823](CodexVsix/Services/CodexGitService.cs#L823)
+
+- [ ] Basis einmal pro Anfrage ermitteln und zusammengehörige Patches mit wenigen Git-Aufrufen laden. Rename-Metadaten und Zuordnung der Suchtreffer gezielt als Regression prüfen.
+
+### R12 · P2 · Einzelne WebView-Einstellungen lösen vollständige Dateioperationen aus
+
+Ein Schlüsselzugriff nimmt einen prozessübergreifenden Mutex und liest das gesamte Zustands-JSON. Jeder Schreibzugriff lädt und serialisiert den gesamten Zustand und ersetzt ihn atomar. Bei häufigen Zustandsmeldungen oder gleichzeitig geöffneten Fenstern fällt dieser Aufwand mehrfach an. Der Lock hat ein Wartebudget von fünf Sekunden. [Lesen, Schreiben und Mutex, Zeile 26](CodexVsix/Services/CodexWebViewStateStore.cs#L26) · [Bridge-Zugriffe, Zeile 502](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L502)
+
+- [ ] Persistierung außerhalb des UI-Pfads bündeln und identische Werte überspringen. Den prozessübergreifenden Schutz vor verlorenen Änderungen beibehalten und mit zwei VS-Instanzen messen.
+
+### R13 · P3 · Dateisuche und klassische Bildanhänge erzeugen vermeidbare Arbeit
+
+Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle Treffer, bevor sie 30 anzeigt. Die klassische Bildauswahl liest und verarbeitet ein Bild synchron, verwirft das erzeugte Inline-Objekt und speichert zunächst nur den Pfad. Beim Senden wird das Bild erneut verarbeitet. Besonders große Ordner und mehrere große Bilder sind geeignete Messfälle. [Indexgrenze und Suche, Zeile 142](CodexVsix/Services/SolutionContextService.cs#L142) · [Picker, Zeile 1946](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L1946) · [Bildverarbeitung beim Turn](CodexVsix/Services/CodexImageInputInliner.cs#L36)
+
+- [ ] Einen begrenzten, abbrechbaren Top-30-Suchlauf prüfen. Bildvalidierung vom UI-Thread entkoppeln und erneutes Lesen nur bei Änderungen oder zum sicheren Versand erzwingen.
+
+## Dateien zum Chat und Funktionslücken
+
+- **Schon verfügbar** · Im Projektmappen-Explorer fügt **Add File to Codex Thread** den Pfad der ausgewählten Datei ein. Das klassische „Datei hinzufügen“ setzt für Nicht-Bilder eine `@`-Referenz in die Eingabe. Über **Add to Codex Thread** kann markierter Quelltext als Inhalt mitgeschickt werden. Unterstützte Bilder werden als Bildinhalt übertragen. [Dateikontext](CodexVsix/CodexIdeCommands.cs#L196) · [Auswahl als Code](CodexVsix/CodexIdeCommands.cs#L168) · [Anhänge im klassischen Chat](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L1946)
+- **Dokumente als echte Anhänge** · Für PDF, DOCX und andere Nicht-Bilder fehlt ein eigener Anhangspfad mit Inhaltsvorschau, Größenlimit und sichtbarem Übertragungsstatus. Der WebView-Picker liefert Pfad und Dateiname. [Picker-Ergebnis](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L2078)
+- **Gezieltes Undo** · Keep und Undo gelten für den gezeigten Dateipatch. Einzelne Änderungsblöcke lassen sich nicht unabhängig zurücknehmen. Hinzugefügte, gelöschte oder umbenannte Dateien werden angezeigt, für sie ist Undo im Vergleich deaktiviert. [Patch-Auswahl](CodexVsix/Services/CodexDiffArtifactController.cs#L110) · [Keep/Undo im Editor](CodexVsix/UI/CodexInlineDiffWindow.cs#L65)
+- **Git-Live-Aktualisierung und Worktree-Zuordnung** · Die Worker-Aufrufe `watch-repo` und `set-worktree-owner-thread` liefern Erfolgsantworten, ohne einen Watcher oder eine dauerhafte Zuordnung zu verwalten. [Git-Worker, Zeile 341](CodexVsix/Services/CodexGitService.cs#L341)
+- **Cloud-Aufgaben** · Die Erweiterung zeigt den lokalen Verlauf. Eine vollständige Cloud-Aufgabenansicht ist nicht integriert. [Funktionsübersicht](README.md#codex-inside-visual-studio)
+
+## Prüfung der regulären Visual-Studio-Installation
+
+- [x] ✅ VSIX 1.3.9 im regulären Visual Studio Professional 2026 installiert. Die installierte DLL stimmt per SHA-256 mit dem geprüften Release überein. Das Aktivitätsprotokoll des regulären Profils bestätigt das Laden des Codex-Pakets.
+- [x] ✅ Mit der installierten DLL wurden fünf Diff-/Undo-Tests und elf Tests zu Dateireferenzen und Bildanhängen bestanden.
+- [ ] Keep und Undo im regulären Visual-Studio-Fenster manuell auslösen und an den zwei Beispieldateien prüfen. Die getrennte Lösung `KeepUndoProbe` ist dafür geöffnet. Der bereits bestätigte interaktive Test aus Phase 5 lief im experimentellen Profil.
