@@ -123,6 +123,28 @@ public sealed class CodexProcessServiceProtocolTests
         else Assert.NotEqual(initialPid, finalPid);
     }
 
+    [Fact]
+    [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "All waits are for fixture signals and do not depend on the Visual Studio UI.")]
+    public async Task DisposeTerminatesAnActiveTurnAndCancelsAQueuedTurn()
+    {
+        using var directory = new TemporaryDirectory();
+        using var process = new CodexProcessService();
+        var settings = CreateSimulatedServer(directory.Path, "unanswered");
+        var ready = WaitForTurnStartAsync(process);
+        var pid = await ReadServerPidAsync(process, settings);
+        using var server = System.Diagnostics.Process.GetProcessById(pid);
+        var turn = StartFixtureTurnAsync(process, settings, CancellationToken.None);
+        if (await Task.WhenAny(ready, turn, Task.Delay(10000)) == turn) await turn;
+        Assert.True(ready.IsCompleted, "The simulated server did not start a turn.");
+        var waiting = StartFixtureTurnAsync(process, settings, CancellationToken.None);
+
+        process.Dispose();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => turn);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        Assert.True(server.WaitForExit(3000));
+    }
+
     private static Task<int> StartFixtureTurnAsync(CodexProcessService process, CodexExtensionSettings settings, CancellationToken token) =>
         process.ExecuteAsync("synthetic fixture", settings, Array.Empty<string>(), "", _ => { }, _ => { }, null, null, token);
 
