@@ -9,7 +9,6 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <ui:PathToFileNameConverter x:Key="PathToFileNameConverter" />
-        <ui:FilePathToImageSourceConverter x:Key="FilePathToImageSourceConverter" />
         <ui:ChatBubbleWidthConverter x:Key="ChatBubbleWidthConverter" />
         <ui:RecentHistoryMaxHeightConverter x:Key="RecentHistoryMaxHeightConverter" />
         <ui:ResponsivePanelWidthConverter x:Key="ResponsivePanelWidthConverter" />
@@ -4164,14 +4163,14 @@
                                       Width="156"
                                       Height="104"
                                       Margin="0,0,8,8"
-                                      ToolTip="{Binding}">
+                                      ToolTip="{Binding Path}">
                                     <Border x:Name="AttachmentBorder"
                                             Background="{StaticResource ChipBrush}"
                                             BorderBrush="{StaticResource PanelBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="14">
                                         <Grid ClipToBounds="True">
-                                            <Image Source="{Binding Converter={StaticResource FilePathToImageSourceConverter}}"
+                                            <Image Source="{Binding Preview}"
                                                    Stretch="UniformToFill" />
                                             <Border x:Name="AttachmentHoverMask"
                                                     Background="#00000000" />
@@ -4179,7 +4178,7 @@
                                                 <TextBlock Margin="10,8"
                                                            Foreground="{StaticResource TextPrimaryBrush}"
                                                            FontSize="11"
-                                                           Text="{Binding Converter={StaticResource PathToFileNameConverter}}"
+                                                           Text="{Binding Path, Converter={StaticResource PathToFileNameConverter}}"
                                                            TextTrimming="CharacterEllipsis" />
                                             </Border>
                                         </Grid>

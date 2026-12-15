@@ -20,6 +20,11 @@ internal static class CodexImageInputInliner
     internal static byte[] ReadBoundedFile(string path, int limit, bool allowEmpty = false)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ReadBoundedFile(stream, limit, allowEmpty);
+    }
+
+    private static byte[] ReadBoundedFile(FileStream stream, int limit, bool allowEmpty = false)
+    {
         if ((!allowEmpty && stream.Length == 0) || stream.Length > limit)
             throw new InvalidDataException("The attachment is empty or too large. Choose a smaller file.");
         var bytes = new byte[(int)stream.Length];
@@ -36,7 +41,7 @@ internal static class CodexImageInputInliner
     public static JObject CreateInlineImage(string path)
         => CreateImage(ReadBoundedFile(Path.GetFullPath(path), MaxImageBytes));
 
-    public static JToken? InlineImages(string method, JToken? parameters, string workingDirectory)
+    public static JToken? InlineImages(string method, JToken? parameters, string workingDirectory, PreparedLocalImages? preparedImages = null)
     {
         if (method != "turn/start" && method != "turn/steer") return parameters;
         if (parameters is not JObject source || source["input"] is not JArray sourceInput) return parameters;
@@ -51,7 +56,8 @@ internal static class CodexImageInputInliner
             if (type != "localImage" && type != "image") { inputs.Add(item.DeepClone()); continue; }
             var reference = (type == "localImage" ? item["path"] : item["url"])?.Value<string>();
             if (string.IsNullOrWhiteSpace(reference)) throw new InvalidDataException("The attached image has no readable location.");
-            byte[] bytes;
+            byte[]? bytes = null;
+            PreparedImage? prepared = null;
             if (reference!.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
             {
                 var comma = reference.IndexOf(',');
@@ -67,14 +73,18 @@ internal static class CodexImageInputInliner
                 inputs.Add(item.DeepClone()); // Remote URLs remain the runtime's responsibility.
                 continue;
             }
-            else bytes = ReadBoundedFile(ResolvePath(reference, workingDirectory), MaxImageBytes);
+            else
+            {
+                var path = ResolvePath(reference, workingDirectory);
+                if (type == "localImage" && preparedImages is not null) prepared = preparedImages.GetOrPrepare(path);
+                else bytes = ReadBoundedFile(path, MaxImageBytes);
+            }
 
-            using var hash = SHA256.Create();
-            var key = Convert.ToBase64String(hash.ComputeHash(bytes)) + ":" + item["detail"]?.ToString();
+            var key = (prepared?.Hash ?? ComputeHash(bytes!)) + ":" + item["detail"]?.ToString();
             if (!seen.Add(key)) continue;
-            total += bytes.Length;
+            total += prepared?.Length ?? bytes!.Length;
             if (total > MaxTurnImageBytes) throw new InvalidDataException("The attached images exceed 40 MB in total. Send fewer or smaller images.");
-            var image = CreateImage(bytes);
+            var image = prepared is null ? CreateImage(bytes!) : prepared.ToImage();
             if (item["detail"] is JToken detail) image["detail"] = detail.DeepClone();
             inputs.Add(image);
         }
@@ -82,7 +92,119 @@ internal static class CodexImageInputInliner
         return result;
     }
 
+    private static string ComputeHash(byte[] bytes)
+    {
+        using var hash = SHA256.Create();
+        return Convert.ToBase64String(hash.ComputeHash(bytes));
+    }
+
+    internal sealed class PreparedLocalImages
+    {
+        private readonly object _gate = new();
+        private readonly Dictionary<string, PreparedImage> _images = new(StringComparer.OrdinalIgnoreCase);
+        private long _cachedBytes;
+
+        internal PreparedImage GetOrPrepare(string path)
+        {
+            path = Path.GetFullPath(path);
+            // Confirm the file is still readable. Keep the handle open while checking and reading it.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            // A reparse point's metadata can describe the link instead of the opened image.
+            var canCache = (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+            var timestamp = File.GetLastWriteTimeUtc(path);
+            var creationTime = File.GetCreationTimeUtc(path);
+            lock (_gate)
+            {
+                if (canCache && _images.TryGetValue(path, out var cached) && cached.Length == stream.Length
+                    && cached.LastWriteTime == timestamp && cached.CreationTime == creationTime)
+                    return cached;
+            }
+
+            var bytes = ReadBoundedFile(stream, MaxImageBytes);
+            var (mime, payload) = ValidateImage(bytes);
+            var image = new PreparedImage(bytes.Length, timestamp, creationTime, ComputeHash(bytes), mime, payload);
+            if (File.GetLastWriteTimeUtc(path) != timestamp || stream.Length != bytes.Length)
+                throw new InvalidDataException("The attachment changed while it was being read. Attach it again.");
+            if (!canCache) return image;
+
+            lock (_gate)
+            {
+                if (_images.TryGetValue(path, out var previous)) _cachedBytes -= previous.PayloadLength;
+                if (_images.Count >= 32 || _cachedBytes + image.PayloadLength > MaxTurnImageBytes)
+                {
+                    _images.Clear();
+                    _cachedBytes = 0;
+                }
+
+                _images[path] = image;
+                _cachedBytes += image.PayloadLength;
+            }
+
+            return image;
+        }
+    }
+
+    internal sealed class PreparedImage
+    {
+        private readonly string _mime;
+        private readonly byte[] _payload;
+
+        internal PreparedImage(int length, DateTime lastWriteTime, DateTime creationTime, string hash, string mime, byte[] payload)
+        {
+            Length = length;
+            LastWriteTime = lastWriteTime;
+            CreationTime = creationTime;
+            Hash = hash;
+            _mime = mime;
+            _payload = payload;
+        }
+
+        internal int Length { get; }
+        internal DateTime LastWriteTime { get; }
+        internal DateTime CreationTime { get; }
+        internal string Hash { get; }
+        internal int PayloadLength => _payload.Length;
+        internal JObject ToImage() => BuildImage(_mime, _payload);
+
+        internal BitmapSource? CreateThumbnail()
+        {
+            using var stream = new MemoryStream(_payload, writable: false);
+            return ReadThumbnail(stream);
+        }
+    }
+
+    internal static BitmapSource? ReadThumbnail(Stream stream)
+    {
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 224;
+            image.StreamSource = stream;
+            image.EndInit();
+            // Detach the thumbnail from the stream and its full-size encoded bytes.
+            var thumbnail = new WriteableBitmap(image);
+            thumbnail.Freeze();
+            return thumbnail;
+        }
+        catch (Exception ex) when (ex is NotSupportedException || ex is ArgumentException
+            || ex is System.Runtime.InteropServices.COMException || ex is FileFormatException || ex is IOException)
+        {
+            return null;
+        }
+    }
+
     private static JObject CreateImage(byte[] bytes)
+    {
+        var (mime, payload) = ValidateImage(bytes);
+        return BuildImage(mime, payload);
+    }
+
+    private static JObject BuildImage(string mime, byte[] bytes)
+        => new() { ["type"] = "image", ["url"] = "data:" + mime + ";base64," + Convert.ToBase64String(bytes) };
+
+    private static (string Mime, byte[] Payload) ValidateImage(byte[] bytes)
     {
         if (bytes.Length == 0 || bytes.Length > MaxImageBytes)
             throw new InvalidDataException("The attached image is empty or exceeds 20 MB.");
@@ -119,7 +241,7 @@ internal static class CodexImageInputInliner
                 throw new InvalidDataException("The attached image is damaged or unsupported. Save it as PNG or JPEG and attach it again.", ex);
             }
         }
-        return new JObject { ["type"] = "image", ["url"] = "data:" + mime + ";base64," + Convert.ToBase64String(bytes) };
+        return (mime, bytes);
     }
 
     private static string DetectMimeType(byte[] b)

@@ -18,6 +18,15 @@ namespace CodexVsix.Services;
 public sealed class SolutionContextService
 {
     private const int MaxIndexedFiles = 100000;
+    private const int MaxFileSuggestions = 30;
+    private static readonly IComparer<(int Score, string Path, int Index)> FileSuggestionOrder =
+        Comparer<(int Score, string Path, int Index)>.Create((left, right) =>
+        {
+            var score = left.Score.CompareTo(right.Score);
+            if (score != 0) return score;
+            var path = StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path);
+            return path != 0 ? path : left.Index.CompareTo(right.Index);
+        });
     private static readonly TimeSpan FileIndexLifetime = TimeSpan.FromMinutes(2);
     private static readonly HashSet<string> IgnoredDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -149,13 +158,35 @@ public sealed class SolutionContextService
 
         var normalized = (search ?? string.Empty).Trim().Replace('\\', '/');
         var files = await GetFileIndexAsync(root, cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => RankFileSuggestions(files, normalized, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    internal static IReadOnlyList<string> RankFileSuggestions(IEnumerable<string> files, string search, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        return files
-            .Where(f => string.IsNullOrWhiteSpace(normalized) || f.IndexOf(normalized, StringComparison.OrdinalIgnoreCase) >= 0)
-            .OrderBy(f => Score(f, normalized))
-            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .Take(30)
-            .ToList();
+        var best = new SortedSet<(int Score, string Path, int Index)>(FileSuggestionOrder);
+        var emptySearch = search.Length == 0;
+        var index = 0;
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var match = emptySearch ? 0 : file.IndexOf(search, StringComparison.OrdinalIgnoreCase);
+            var originalIndex = index++;
+            if (match < 0) continue;
+
+            var candidate = (emptySearch ? 0 : match * 10 + file.Length, file, originalIndex);
+            if (best.Count == MaxFileSuggestions)
+            {
+                var worst = best.Max;
+                if (FileSuggestionOrder.Compare(candidate, worst) >= 0) continue;
+                best.Remove(worst);
+            }
+
+            best.Add(candidate);
+        }
+
+        return best.Select(candidate => candidate.Path).ToArray();
     }
 
     public void InvalidateFileIndex()
@@ -1133,14 +1164,4 @@ public sealed class SolutionContextService
         return normalized.Substring(0, maxLength).TrimEnd() + Environment.NewLine + "...";
     }
 
-    private static int Score(string file, string search)
-    {
-        if (string.IsNullOrWhiteSpace(search))
-        {
-            return int.MaxValue / 2;
-        }
-
-        var idx = file.IndexOf(search, StringComparison.OrdinalIgnoreCase);
-        return idx < 0 ? int.MaxValue : idx * 10 + file.Length;
-    }
 }

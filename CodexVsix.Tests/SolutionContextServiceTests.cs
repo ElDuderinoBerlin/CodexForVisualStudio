@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -70,6 +71,37 @@ public sealed class SolutionContextServiceTests
         finishSecondBuild.Set();
         Assert.Equal("second.cs", Assert.Single(await firstSearch));
         Assert.Equal("second.cs", Assert.Single(await secondSearch));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("item")]
+    public async Task FileSearchReturnsTheSameTopThirtyForOneHundredThousandFiles(string query)
+    {
+        using var root = new TemporaryDirectory();
+        var files = new[] { "item.cs", "ITEM.cs" }
+            .Concat(Enumerable.Range(0, 99998).Reverse().Select(index => $"src/{index % 10}/item-{index:D5}.cs"))
+            .ToArray();
+        var service = new SolutionContextService(_ => files);
+        var expected = files.OrderBy(path => query.Length == 0 ? 0 : path.IndexOf(query, StringComparison.OrdinalIgnoreCase) * 10 + path.Length)
+            .ThenBy(path => path, StringComparer.OrdinalIgnoreCase).Take(30);
+
+        Assert.Equal(expected, await service.FindSolutionFilesAsync(root.Path, query, CancellationToken.None));
+    }
+
+    [Fact]
+    public void RankingStopsWhenTheQueryIsCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        Assert.Throws<OperationCanceledException>(() => SolutionContextService.RankFileSuggestions(Files(), "item", cancellation.Token));
+
+        IEnumerable<string> Files()
+        {
+            yield return "item.cs";
+            cancellation.Cancel();
+            yield return "item2.cs";
+            throw new InvalidOperationException("The canceled query kept scanning.");
+        }
     }
 
     private static void WriteFile(string path)

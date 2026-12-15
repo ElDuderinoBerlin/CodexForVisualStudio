@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using CodexVsix.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -55,6 +56,7 @@ public sealed class CodexProcessService : IDisposable
     private readonly SemaphoreSlim _executionGate = new(1, 1);
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
+    private readonly CodexImageInputInliner.PreparedLocalImages _preparedImages = new();
     private bool _disposed;
     private CodexWebViewAutoCompactionCoordinator? _autoCompaction;
     private readonly object _syncRoot = new();
@@ -229,15 +231,18 @@ public sealed class CodexProcessService : IDisposable
 
     public void Dispose()
     {
+        ActiveTurnState? activeTurn;
         lock (_syncRoot)
         {
             if (_disposed) return;
             _disposed = true;
-            _activeTurn?.TrySetResult(1);
+            activeTurn = _activeTurn;
             _activeTurn = null;
         }
 
         _shutdown.Cancel();
+        // The awakened turn must observe cancellation before it can return an exit code.
+        activeTurn?.TrySetResult(1);
         _autoCompaction?.Dispose();
         RestartServer(clearConfig: true);
         // Waiters are canceled and holders can still release their gates during shutdown.
@@ -360,13 +365,15 @@ public sealed class CodexProcessService : IDisposable
         }
 
         var workingDirectory = ResolveWorkingDirectory(settings.WorkingDirectory);
+        var input = await Task.Run(() => BuildUserInput(prompt, settings, workingDirectory, imagePaths, ideContextSummary), cancellationToken)
+            .ConfigureAwait(false);
         var response = await SendRequestAsync(
             "turn/steer",
             new
             {
                 threadId,
                 expectedTurnId = turnState.TurnId,
-                input = BuildUserInput(prompt, settings, workingDirectory, imagePaths, ideContextSummary)
+                input
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -2519,9 +2526,12 @@ public sealed class CodexProcessService : IDisposable
         }
 
         var normalized = (JObject)CodexImageInputInliner.InlineImages("turn/start",
-            new JObject { ["input"] = JArray.FromObject(inputs) }, workingDirectory)!;
+            new JObject { ["input"] = JArray.FromObject(inputs) }, workingDirectory, _preparedImages)!;
         return ((JArray)normalized["input"]!).Cast<object>().ToArray();
     }
+
+    internal Task<BitmapSource?> PrepareAttachmentImageAsync(string path) =>
+        Task.Run(() => _preparedImages.GetOrPrepare(path).CreateThumbnail());
 
     internal static string BuildPromptText(string prompt, string ideContextSummary, string preferredMcpContext)
     {

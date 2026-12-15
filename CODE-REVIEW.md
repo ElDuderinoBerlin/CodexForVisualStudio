@@ -91,7 +91,7 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 
 ## Phase 6 · Performance-Review für 1.3.9
 
-Geprüft wurden der native Inline-Vergleich, die Git-Review-Suche, die WebView-Nachrichten und der Dateikontext. Die Messung unten betrifft den Parser im Release-Build. Für die übrigen Befunde ist der Aufwand aus den Aufrufpfaden abgeleitet. Messwerte für die Reaktionszeit im Visual-Studio-Host stehen aus.
+Geprüft wurden der native Inline-Vergleich, die Git-Review-Suche, die WebView-Nachrichten und der Dateikontext. Die Befunde beschreiben den Ausgangsstand. Die Prüfergebnisse enthalten die Messwerte für den nativen Vergleich und die WebView-Persistierung im experimentellen Visual Studio.
 
 ### R09 · P2 · Große Patches belasten beim Öffnen den UI-Thread
 
@@ -122,7 +122,7 @@ Ein Schlüsselzugriff nimmt einen prozessübergreifenden Mutex und liest das ges
 
 Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle Treffer, bevor sie 30 anzeigt. Die klassische Bildauswahl liest und verarbeitet ein Bild synchron, verwirft das erzeugte Inline-Objekt und speichert zunächst nur den Pfad. Beim Senden wird das Bild erneut verarbeitet. Besonders große Ordner und mehrere große Bilder sind geeignete Messfälle. [Indexgrenze und Suche, Zeile 142](CodexVsix/Services/SolutionContextService.cs#L142) · [Picker, Zeile 1946](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L1946) · [Bildverarbeitung beim Turn](CodexVsix/Services/CodexImageInputInliner.cs#L36)
 
-- [ ] Einen begrenzten, abbrechbaren Top-30-Suchlauf prüfen. Bildvalidierung vom UI-Thread entkoppeln und erneutes Lesen nur bei Änderungen oder zum sicheren Versand erzwingen.
+- [x] ✅ Die Dateisuche hält beim abbrechbaren Scan im Hintergrund nur die jeweils besten 30 Treffer vor. Ein Test mit 100.000 Pfaden bestätigt die bisherige Ergebnisreihenfolge. Der klassische Bildpicker prüft die Datei und berechnet die Vorschau im Hintergrund. Beim Versand wird die Datei erneut geöffnet. Bei unveränderten Dateimetadaten werden die vorbereiteten Bilddaten wiederverwendet. Tests prüfen zwei PNGs von jeweils über 10 MiB, die Wiederverwendung und die erneute Prüfung bei geänderten oder fehlenden Dateien. 220 Release-Tests, der WebView-Verlaufstest und die VSIX-Paketprüfung bestanden.
 
 ## Dateien zum Chat und Funktionslücken
 

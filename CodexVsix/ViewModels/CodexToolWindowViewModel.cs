@@ -101,6 +101,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
     private bool _isRefreshingModels;
     private string _modelRefreshStatus = string.Empty;
     private string _customModelInput = string.Empty;
+    private bool _isPreparingAttachment;
     private long _conversationStateVersion;
     private int _focusComposerRequestVersion;
     private CancellationTokenSource? _mentionSearchCts;
@@ -165,7 +166,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         RemoveCustomModelCommand = new DelegateCommand(RemoveCustomModel);
         CreateSkillCommand = new DelegateCommand(CreateSkill, _ => CanCreateSkill());
         PasteImageCommand = new DelegateCommand(PasteImageFromClipboard);
-        AddImageFileCommand = new DelegateCommand(AddAttachment);
+        AddImageFileCommand = new DelegateCommand(AddAttachment, () => !_isPreparingAttachment);
         RemoveSelectedImageCommand = new DelegateCommand(RemoveSelectedImage, () => SelectedImagePath is not null);
         RemoveAttachmentCommand = new DelegateCommand(RemoveAttachment);
         RemoveDetectedPromptSkillCommand = new DelegateCommand(RemoveDetectedPromptSkill);
@@ -232,6 +233,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
 
     public void Dispose()
     {
+        Interlocked.Increment(ref _conversationStateVersion);
         _approvalDecisionTcs?.TrySetResult(JValue.CreateString("cancel"));
         _userInputDecisionTcs?.TrySetResult(new JObject { ["answers"] = new JObject() });
         _cts?.Cancel();
@@ -267,7 +269,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
     public CodexExtensionSettings Settings { get; }
 
     public ObservableCollection<string> MentionSuggestions { get; } = new();
-    public ObservableCollection<string> AttachedImages { get; } = new();
+    public ObservableCollection<ImageAttachment> AttachedImages { get; } = new();
     public ObservableCollection<string> PromptHistory { get; } = new();
     public ObservableCollection<CodexThreadSummary> Threads { get; } = new();
     public ObservableCollection<CodexAppSummary> Apps { get; } = new();
@@ -1442,6 +1444,8 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
 
     private async Task SendAsync(PendingSubmission? queuedSubmission = null)
     {
+        if (queuedSubmission is null && _isPreparingAttachment) return;
+
         var promptToSend = queuedSubmission?.Prompt ?? BuildEffectivePrompt();
         var submission = queuedSubmission ?? CaptureComposerSubmission(promptToSend);
         if (string.IsNullOrWhiteSpace(promptToSend) && submission.ImagePaths.Count == 0)
@@ -1642,7 +1646,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         // An image is a valid prompt input by itself. Requiring text here makes
         // pasted/file attachments impossible to submit unless the user adds
         // unrelated text, and leaves the attachment path out of the turn.
-        if (!IsCodexReady
+        if (_isPreparingAttachment || !IsCodexReady
             || (string.IsNullOrWhiteSpace(BuildEffectivePrompt()) && AttachedImages.Count == 0))
         {
             return false;
@@ -1654,6 +1658,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
     private PendingSubmission CaptureComposerSubmission(string prompt)
     {
         var imagePaths = AttachedImages
+            .Select(attachment => attachment.Path)
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -1933,7 +1938,10 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
 
             var filePath = SaveBitmapToTempPng(image);
             _ownedTempImagePaths.Add(filePath);
-            AttachedImages.Add(filePath);
+            using (var stream = File.OpenRead(filePath))
+            {
+                AttachedImages.Add(new ImageAttachment(filePath, CodexImageInputInliner.ReadThumbnail(stream)));
+            }
             SelectedImagePath = filePath;
             UpdateContextEstimate();
         }
@@ -1943,8 +1951,16 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         }
     }
 
-    private void AddAttachment()
+    private void AddAttachment() => AddAttachmentAsync().FileAndForget("CodexVsix/AddAttachment");
+
+    private async Task AddAttachmentAsync()
     {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (_isPreparingAttachment) return;
+        _isPreparingAttachment = true;
+        AddImageFileCommand.RaiseCanExecuteChanged();
+        SendCommand.RaiseCanExecuteChanged();
+        var conversationVersion = CaptureConversationStateVersion();
         try
         {
             var dialog = new OpenFileDialog
@@ -1962,10 +1978,12 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
             {
                 if (IsImageFile(fileName))
                 {
-                    if (!AttachedImages.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+                    if (!AttachedImages.Any(attachment => string.Equals(attachment.Path, fileName, StringComparison.OrdinalIgnoreCase)))
                     {
-                        CodexImageInputInliner.CreateInlineImage(fileName);
-                        AttachedImages.Add(fileName);
+                        var thumbnail = await _codexProcessService.PrepareAttachmentImageAsync(fileName).ConfigureAwait(false);
+                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                        if (!IsConversationStateCurrent(conversationVersion)) return;
+                        AttachedImages.Add(new ImageAttachment(fileName, thumbnail));
                         SelectedImagePath = fileName;
                     }
                 }
@@ -1979,12 +1997,21 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         }
         catch (Exception ex)
         {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (!IsConversationStateCurrent(conversationVersion)) return;
             AppendOutput("[image] could not attach the selected file: " + ex.Message + Environment.NewLine);
             MessageBox.Show(
                 ex.Message,
                 "Image upload failed",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            _isPreparingAttachment = false;
+            AddImageFileCommand.RaiseCanExecuteChanged();
+            SendCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -1995,24 +2022,18 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
             return;
         }
 
-        var path = SelectedImagePath;
-        AttachedImages.Remove(path);
-        if (_ownedTempImagePaths.Contains(path))
-        {
-            TryDeleteOwnedTempImage(path);
-        }
-        SelectedImagePath = null;
-        UpdateContextEstimate();
+        RemoveAttachment(AttachedImages.FirstOrDefault(attachment => attachment.Path == SelectedImagePath));
     }
 
     private void RemoveAttachment(object? parameter)
     {
-        if (parameter is not string filePath || string.IsNullOrWhiteSpace(filePath))
+        if (parameter is not ImageAttachment attachment)
         {
             return;
         }
 
-        AttachedImages.Remove(filePath);
+        AttachedImages.Remove(attachment);
+        var filePath = attachment.Path;
         if (_ownedTempImagePaths.Contains(filePath))
         {
             TryDeleteOwnedTempImage(filePath);
@@ -5223,6 +5244,18 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
     private bool IsConversationStateCurrent(long version)
     {
         return CaptureConversationStateVersion() == version;
+    }
+
+    public sealed class ImageAttachment
+    {
+        internal ImageAttachment(string path, BitmapSource? preview)
+        {
+            Path = path;
+            Preview = preview;
+        }
+
+        public string Path { get; }
+        public BitmapSource? Preview { get; }
     }
 
     private sealed class PendingSubmission

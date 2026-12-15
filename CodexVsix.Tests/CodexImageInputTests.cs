@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CodexVsix.Models;
@@ -75,6 +76,69 @@ public sealed class CodexImageInputTests : IDisposable
         var inputs = JArray.FromObject(service.BuildUserInput("", new CodexExtensionSettings(), _directory, new[] { path }, ""));
         var image = Assert.Single(inputs.OfType<JObject>(), item => item["type"]?.Value<string>() == "image");
         Assert.Equal(CodexImageInputInliner.CreateInlineImage(path)["url"], image["url"]);
+    }
+
+    [Fact]
+    public void PreparedImageIsReusedWhileTheFileIsUnchanged()
+    {
+        var path = Image();
+        var cache = new CodexImageInputInliner.PreparedLocalImages();
+        var first = cache.GetOrPrepare(path);
+        Assert.Same(first, cache.GetOrPrepare(path));
+
+        // Force a new timestamp even when running on a filesystem with coarse timestamps.
+        Image(Path.GetFileName(path), new JpegBitmapEncoder());
+        File.SetLastWriteTimeUtc(path, first.LastWriteTime.AddMinutes(1));
+        var updated = cache.GetOrPrepare(path);
+        Assert.NotSame(first, updated);
+        Assert.StartsWith("data:image/jpeg;", updated.ToImage()["url"]!.Value<string>());
+        File.Delete(path);
+        Assert.Throws<FileNotFoundException>(() => cache.GetOrPrepare(path));
+    }
+
+    [Fact]
+    public async Task ClassicSubmissionRevalidatesAFileChangedAfterPickingIt()
+    {
+        var path = Image();
+        using var service = new CodexProcessService();
+        var thumbnail = await service.PrepareAttachmentImageAsync(path);
+        Assert.NotNull(thumbnail);
+        Assert.True(thumbnail.IsFrozen);
+        File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+        Assert.Throws<InvalidDataException>(() => service.BuildUserInput("", new CodexExtensionSettings(), _directory, new[] { path }, ""));
+    }
+
+    [Fact]
+    public void PreparedImageCacheRetainsMultipleLargeAttachmentsWithinTheTurnLimit()
+    {
+        var firstPath = WriteLargePng("first.png", seed: 1);
+        var secondPath = WriteLargePng("second.png", seed: 2);
+        var cache = new CodexImageInputInliner.PreparedLocalImages();
+        var first = cache.GetOrPrepare(firstPath);
+        var second = cache.GetOrPrepare(secondPath);
+
+        Assert.True(first.Length > 10 * 1024 * 1024);
+        Assert.True(second.Length > 10 * 1024 * 1024);
+        Assert.Same(first, cache.GetOrPrepare(firstPath));
+        Assert.Same(second, cache.GetOrPrepare(secondPath));
+        Assert.Equal(224, first.CreateThumbnail()!.PixelWidth);
+        Assert.Equal(224, second.CreateThumbnail()!.PixelWidth);
+    }
+
+    private string WriteLargePng(string name, int seed)
+    {
+        const int width = 2048;
+        const int height = 1536;
+        const int stride = width * 4;
+        var pixels = new byte[height * stride];
+        new Random(seed).NextBytes(pixels);
+        var frame = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(frame));
+        var path = Path.Combine(_directory, name);
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+        return path;
     }
 
     [Fact]
