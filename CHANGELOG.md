@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.12 - 2026-12-15
+
+- Give the Martinsson fork its own VSIX identity, publisher, display name, and Visual Studio registrations. Extension Manager can show the fork as a separate entry with links to its GitHub repository.
+
 ## 1.3.11 - 2026-12-15
 
 - Run the local Codex app server under the packaged self-contained .NET 11 worker. It forwards the existing JSON-RPC and error streams, preserves the configured launch environment, and stops the server process tree when the host disconnects.

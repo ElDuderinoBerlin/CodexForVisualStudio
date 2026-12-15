@@ -4,7 +4,7 @@
 
 - [ ] Eine freie Versionsnummer wählen. Für ein Update im Marketplace muss sie zur vorhandenen Erweiterung passen und höher sein als die dort veröffentlichte Version. Die VSIX-ID für Updates beibehalten. [Microsoft Learn zur Veröffentlichung und zu Updates](https://learn.microsoft.com/en-us/visualstudio/extensibility/visualstudio-extensibility/ship/publish-to-marketplace?view=visualstudio)
 - [ ] Die Version mit `./scripts/Set-VsixVersion.ps1 -Version 1.3.10` setzen. `1.3.10` ist ein Beispiel. Die Änderungen an `Directory.Build.props` und `CodexVsix/source.extension.vsixmanifest` sowie den neuen Eintrag in `CHANGELOG.md` prüfen.
-- [ ] Anzeigename, Herausgeber, Links und Beschreibung im [VSIX-Manifest](CodexVsix/source.extension.vsixmanifest) und in der [Marketplace-Beschreibung](marketplace/overview.md) prüfen. Das Manifest trägt derzeit den Herausgebernamen Rodrigo Jager. Für ein Update den bestehenden Marketplace-Eintrag verwenden. Bei einer eigenständigen Veröffentlichung die eigene Publisher-ID und die Identität des neuen Eintrags vor dem ersten Upload festlegen.
+- [ ] Anzeigename, Herausgeber, Links und Beschreibung im [VSIX-Manifest](CodexVsix/source.extension.vsixmanifest) und in der [Marketplace-Beschreibung](marketplace/overview.md) prüfen. Der Fork verwendet ab 1.3.12 die VSIX-ID `ElDuderinoBerlin.CodexForVisualStudio` und den Herausgebernamen Martin Martinsson. Für die Veröffentlichung den eigenen Marketplace-Eintrag des Forks verwenden.
 - [ ] Vor öffentlicher Verteilung die Freigabe für die mitgelieferten Bestandteile prüfen, insbesondere für die eingebettete Codex-WebView, Übersetzungen, Bilder und Logos. Die Herkunft der Bestandteile steht in den [Drittanbieterhinweisen](THIRD-PARTY-NOTICES.md).
 
 ## 2. Bauen und prüfen

@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>CodexVsix</AssemblyName>
-    <TargetName>CodexVsix</TargetName>
+    <RootNamespace>CodexVsix</RootNamespace>
+    <AssemblyName>CodexForVisualStudio</AssemblyName>
+    <TargetName>CodexForVisualStudio</TargetName>
+    <TargetVsixContainerName>CodexVsix.vsix</TargetVsixContainerName>
     <TargetFramework>net472</TargetFramework>
     <UseWPF>true</UseWPF>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

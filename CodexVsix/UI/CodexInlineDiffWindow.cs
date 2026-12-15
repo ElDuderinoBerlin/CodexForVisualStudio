@@ -19,7 +19,7 @@ using Microsoft.VisualStudio.Utilities;
 
 namespace CodexVsix.UI;
 
-[Guid("2377880D-43E3-4DFE-B5D7-5E9EDDA64B96")]
+[Guid(GuidList.DiffWindowString)]
 public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
 {
     private static int _nextWindowId;

@@ -40,11 +40,11 @@ try {
     $requiredFiles = @(
         "[Content_Types].xml",
         "extension.vsixmanifest",
-        "CodexVsix.dll",
+        "CodexForVisualStudio.dll",
         "git-worker/CodexGitWorker.exe",
         "git-worker/DOTNET-LICENSE.txt",
         "git-worker/DOTNET-THIRD-PARTY-NOTICES.txt",
-        "CodexVsix.pkgdef",
+        "CodexForVisualStudio.pkgdef",
         "Menus.ctmenu",
         "Newtonsoft.Json.dll",
         "Microsoft.Web.WebView2.Core.dll",
@@ -125,6 +125,14 @@ try {
         throw "The packaged VSIX manifest does not contain Metadata/Identity."
     }
 
+    $displayName = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:DisplayName", $namespaceManager)
+    $moreInfo = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:MoreInfo", $namespaceManager)
+    if ($identity.Id -cne 'ElDuderinoBerlin.CodexForVisualStudio' -or $identity.Publisher -cne 'Martin Martinsson' -or
+        $displayName.InnerText -cne 'Codex for Visual Studio (Martinsson Fork)' -or
+        $moreInfo.InnerText -cne 'https://github.com/ElDuderinoBerlin/CodexForVisualStudio') {
+        throw "The packaged VSIX must use the fork's identity, publisher, display name and project URL."
+    }
+
     $releaseNotes = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:ReleaseNotes", $namespaceManager)
     if ($releaseNotes -and -not [string]::IsNullOrWhiteSpace($releaseNotes.InnerText)) {
         $releaseNotesPath = $releaseNotes.InnerText.Trim()
@@ -139,7 +147,7 @@ try {
         throw "Packaged manifest version '$manifestVersion' does not match '$ExpectedVersion'."
     }
 
-    $assemblyPath = Join-Path $extractPath "CodexVsix.dll"
+    $assemblyPath = Join-Path $extractPath "CodexForVisualStudio.dll"
     $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($assemblyPath).Version.ToString()
     if (-not [string]::IsNullOrWhiteSpace($ExpectedVersion) -and $assemblyVersion -ne "$ExpectedVersion.0") {
         throw "Packaged assembly version '$assemblyVersion' does not match '$ExpectedVersion.0'."
@@ -148,7 +156,7 @@ try {
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($assemblyPath))
     $resource = $assembly.GetManifestResourceStream("CodexVsix.UI.Assets.mermaid.min.js")
     if (-not $resource) {
-        throw "The embedded Mermaid resource is missing from CodexVsix.dll."
+        throw "The embedded Mermaid resource is missing from CodexForVisualStudio.dll."
     }
 
     try {

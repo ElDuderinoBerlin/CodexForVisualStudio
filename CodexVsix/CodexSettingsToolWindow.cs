@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.Shell;
 
 namespace CodexVsix;
 
+[System.Runtime.InteropServices.Guid(GuidList.SettingsWindowString)]
 public sealed class CodexSettingsToolWindow : ToolWindowPane
 {
     private CodexRendererCoordinator? _rendererCoordinator;

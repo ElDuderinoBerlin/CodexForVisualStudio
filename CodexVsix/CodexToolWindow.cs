@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.Shell;
 
 namespace CodexVsix;
 
+[System.Runtime.InteropServices.Guid(GuidList.ToolWindowString)]
 public sealed class CodexToolWindow : ToolWindowPane
 {
     private CodexRendererCoordinator? _rendererCoordinator;
@@ -19,7 +20,7 @@ public sealed class CodexToolWindow : ToolWindowPane
     public CodexToolWindow() : base(null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        Caption = "Codex Community Connector";
+        Caption = "Codex for Visual Studio (Martinsson Fork)";
 
         try
         {

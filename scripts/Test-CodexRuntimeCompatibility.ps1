@@ -13,7 +13,7 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
 
 $probeRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ([string]::IsNullOrWhiteSpace($AssemblyPath)) {
-    $AssemblyPath = Join-Path $probeRoot '..\CodexVsix\bin\Release\net472\CodexVsix.dll'
+    $AssemblyPath = Join-Path $probeRoot '..\CodexVsix\bin\Release\net472\CodexForVisualStudio.dll'
 }
 $resolvedAssembly = (Resolve-Path -LiteralPath $AssemblyPath).Path
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
