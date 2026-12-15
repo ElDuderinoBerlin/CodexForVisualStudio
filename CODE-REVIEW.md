@@ -151,3 +151,7 @@ Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle T
 ## Phase 9 · Textdateien mit Vorschau
 
 - [x] ✅ Textauswahl vor der Übernahme in den Chatentwurf ergänzt. Sechs Regressionstests prüfen unterstützte Formate, Unicode und Einrückung, die Begrenzung großer Vorschauen und die Ablehnung von Binärdaten. Im Release-Testlauf waren 233 Tests erfolgreich.
+
+## Phase 10 · Worker-Diagnose
+
+- [x] ✅ **View → Codex Runtime Diagnostics** zeigt App-Server-Status, Prozess-ID, VSIX-/Worker-Version, CLI-Pfad und Startfehler. Der Protokolltest prüft den Worker als eigenen Prozess, einen fehlgeschlagenen Start mit geschwärztem Schlüssel und den anschließenden erfolgreichen Start. VSIX 1.3.16 gebaut und geprüft. 234 .NET-Tests, acht WebView-Tests, der Verlaufstest und beide Worker-Pakettests waren erfolgreich.

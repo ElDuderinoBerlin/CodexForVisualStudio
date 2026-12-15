@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.16 - 2026-12-16
+
+- Add a Visual Studio runtime diagnostics view with the app server state, worker PID and versions, CLI path, and startup errors.
+
 ## 1.3.15 - 2026-12-16
 
 - Review separate change blocks in the native diff with individual Keep, Undo and Redo actions.

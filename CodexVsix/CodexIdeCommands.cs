@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.Design;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -28,6 +29,7 @@ internal sealed class CodexIdeCommands
         AddCommand(commandService, PackageIds.ImplementTodoCommand, ExecuteImplementTodoAsync);
         AddCommand(commandService, PackageIds.OpenCodexSettingsCommand, ExecuteOpenSettingsAsync);
         AddCommand(commandService, PackageIds.AttachTextToCodexCommand, ExecuteAttachTextAsync);
+        AddCommand(commandService, PackageIds.ShowCodexRuntimeDiagnosticsCommand, ExecuteRuntimeDiagnosticsAsync);
     }
 
     public static async Task InitializeAsync(AsyncPackage package)
@@ -189,6 +191,39 @@ internal sealed class CodexIdeCommands
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
             ShowMessage("Could not read the text attachment. " + ex.Message);
         }
+    }
+
+    private async Task ExecuteRuntimeDiagnosticsAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+        var viewModel = CodexViewModelHost.GetOrCreate();
+        var status = viewModel.ProcessService.GetRuntimeStatus();
+        var configuredExecutable = viewModel.Settings.CodexExecutablePath;
+        var environment = viewModel.Settings.EnvironmentVariables;
+
+        var text = await Task.Run(() =>
+        {
+            var workerPath = CodexWorkerProcess.ExecutablePath;
+            var workerVersion = File.Exists(workerPath) ? FileVersionInfo.GetVersionInfo(workerPath).FileVersion : null;
+            var cli = status.ExecutablePath ?? CodexExecutableResolver.ResolveExecutableLocation(configuredExecutable, environment);
+            var state = status.ProcessId is null ? "Stopped" : status.Ready ? "Ready" : "Starting";
+            var process = status.ProcessId is null ? "—" : (status.Supervised ? "Worker PID " : "Direct app server PID ") + status.ProcessId.Value;
+            return string.Join(Environment.NewLine, new[]
+            {
+                "VSIX: " + ExtensionInfo.Version,
+                "App server: " + state,
+                "Process: " + process,
+                "Worker version: " + (workerVersion ?? "Unavailable"),
+                "Worker path: " + workerPath,
+                "Codex CLI: " + (string.IsNullOrWhiteSpace(cli) ? "Could not resolve " + configuredExecutable : cli),
+                string.Empty,
+                "Last startup error",
+                string.IsNullOrEmpty(status.StartupError) ? "None" : status.StartupError
+            });
+        }, _package.DisposalToken).ConfigureAwait(false);
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+        new CodexRuntimeDiagnosticsDialog(text).ShowModal();
     }
 
     private async Task<CodexToolWindowViewModel> ShowCodexAsync()

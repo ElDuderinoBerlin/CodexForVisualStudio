@@ -79,6 +79,8 @@ public sealed class CodexProcessService : IDisposable
     private long _nextRequestId;
     private long _serverGeneration;
     private string _lastServerError = string.Empty;
+    private string _lastServerStartError = string.Empty;
+    private string? _serverExecutablePath;
 
     public Func<CodexApprovalRequest, Task<JToken?>>? ApprovalRequestHandler { get; set; }
     public Func<CodexUserInputRequest, Task<JObject?>>? UserInputRequestHandler { get; set; }
@@ -107,6 +109,17 @@ public sealed class CodexProcessService : IDisposable
             {
                 return _threadId;
             }
+        }
+    }
+
+    internal (int? ProcessId, bool Supervised, bool Ready, string? ExecutablePath, string StartupError) GetRuntimeStatus()
+    {
+        lock (_syncRoot)
+        {
+            if (_serverProcess is not { HasExited: false } process)
+                return (null, false, false, null, _lastServerStartError);
+            return (process.Id, _serverIsSupervised, _initializedTcs?.Task.Status == TaskStatus.RanToCompletion,
+                _serverExecutablePath, _lastServerStartError);
         }
     }
 
@@ -1037,6 +1050,7 @@ public sealed class CodexProcessService : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 StartServerProcess(settings, workingDirectory);
                 await InitializeServerAsync(cancellationToken).ConfigureAwait(false);
+                lock (_syncRoot) _lastServerStartError = string.Empty;
             }
             catch (Exception ex)
             {
@@ -1044,6 +1058,8 @@ public sealed class CodexProcessService : IDisposable
                 lock (_syncRoot)
                 {
                     diagnostics = _lastServerError;
+                    if (ex is not OperationCanceledException)
+                        _lastServerStartError = CodexDiagnosticLogger.SanitizeText(ex.Message + Environment.NewLine + diagnostics).Trim();
                     _initializedTcs?.TrySetException(ex);
                 }
 
@@ -1257,6 +1273,7 @@ public sealed class CodexProcessService : IDisposable
 
             _serverProcess = process;
             _serverIsSupervised = workerInfo is not null;
+            _serverExecutablePath = executablePath;
             _serverInput = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false), 1024, false)
             {
                 AutoFlush = true,
@@ -4804,6 +4821,7 @@ public sealed class CodexProcessService : IDisposable
             _skillsCacheKey = null;
             _serverInput = null;
             _serverProcess = null;
+            _serverExecutablePath = null;
             _serverIsSupervised = false;
             _initializedTcs?.TrySetException(new InvalidOperationException(message));
         }
@@ -4849,6 +4867,7 @@ public sealed class CodexProcessService : IDisposable
             pendingRequests = _pendingRequests.Values.Select(request => request.Completion).ToList();
             _pendingRequests.Clear();
             _serverProcess = null;
+            _serverExecutablePath = null;
             _serverInput = null;
             _serverIsSupervised = false;
             _initializedTcs = null;

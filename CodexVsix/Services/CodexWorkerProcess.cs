@@ -8,10 +8,12 @@ internal static class CodexWorkerProcess
 {
     internal const string AppServerMode = "app-server";
 
+    internal static string ExecutablePath => Path.Combine(
+        Path.GetDirectoryName(typeof(CodexWorkerProcess).Assembly.Location)!, "git-worker", "CodexGitWorker.exe");
+
     internal static ProcessStartInfo? CreateStartInfo(string workingDirectory, string arguments = "")
     {
-        var directory = Path.GetDirectoryName(typeof(CodexWorkerProcess).Assembly.Location)!;
-        var executable = Path.Combine(directory, "git-worker", "CodexGitWorker.exe");
+        var executable = ExecutablePath;
         if (!File.Exists(executable)) return null;
 
         return new ProcessStartInfo(executable, arguments)

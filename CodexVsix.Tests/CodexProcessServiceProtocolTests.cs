@@ -182,6 +182,36 @@ public sealed class CodexProcessServiceProtocolTests
         while (!File.Exists(path)) await Task.Delay(25, timeout.Token);
     }
 
+    [Fact]
+    public async Task RuntimeStatusReportsActiveWorkerAndRedactsStartupFailure()
+    {
+        using var directory = new TemporaryDirectory();
+        using var process = new CodexProcessService();
+        Assert.Null(process.GetRuntimeStatus().ProcessId);
+        var settings = CreateSimulatedServer(directory.Path, "failed-initialize");
+
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => ReadServerPidAsync(process, settings));
+        var failed = process.GetRuntimeStatus();
+        Assert.Null(failed.ProcessId);
+        Assert.False(failed.Ready);
+        Assert.Contains("fixture startup rejected", failed.StartupError);
+        Assert.Contains("[redacted-secret]", failed.StartupError);
+        Assert.DoesNotContain("sk-fixturesecret12345", failed.StartupError);
+
+        settings.EnvironmentVariables = "CODEX_VSIX_TEST_SCENARIO=unanswered";
+        var childPid = await ReadServerPidAsync(process, settings);
+        var ready = process.GetRuntimeStatus();
+        Assert.True(ready.Ready);
+        Assert.True(ready.ProcessId > 0);
+        Assert.Equal(settings.CodexExecutablePath, ready.ExecutablePath, ignoreCase: true);
+        Assert.Empty(ready.StartupError);
+        if (Environment.GetEnvironmentVariable("CODEX_VSIX_REQUIRE_TEST_WORKER") == "1")
+        {
+            Assert.True(ready.Supervised);
+            Assert.NotEqual(childPid, ready.ProcessId);
+        }
+    }
+
     private static CodexExtensionSettings CreateSimulatedServer(string workspace, string scenario)
     {
         var executable = Path.Combine(workspace, "simulated-codex.ps1");
@@ -193,6 +223,11 @@ while ($line = [Console]::ReadLine()) {
     if ($null -eq $request.id) { continue }
     $reply = @{id=$request.id;result=@{}}
     switch ($request.method) {
+        'initialize' {
+            if ($env:CODEX_VSIX_TEST_SCENARIO -eq 'failed-initialize') {
+                Send @{id=$request.id;error=@{code=-32000;message='fixture startup rejected sk-fixturesecret12345'}}
+            } else { Send $reply }
+        }
         'fixture/pid' { $reply.result = @{pid=$PID}; Send $reply }
         'thread/start' { $reply.result = @{thread=@{id='fixture-thread'}}; Send $reply }
         'skills/list' { $reply.result = @{data=@()}; Send $reply }

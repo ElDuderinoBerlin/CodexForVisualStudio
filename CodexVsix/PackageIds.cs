@@ -11,4 +11,5 @@ internal static class PackageIds
     public const int ImplementTodoCommand = 0x0106;
     public const int OpenCodexSettingsCommand = 0x0107;
     public const int AttachTextToCodexCommand = 0x0108;
+    public const int ShowCodexRuntimeDiagnosticsCommand = 0x0109;
 }
