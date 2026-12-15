@@ -20,13 +20,19 @@ internal static class CodexRuntimeIdentityContext
         }
 
         var enriched = (JObject)source.DeepClone();
-        var model = ResolveModel(enriched, fallbackModel);
+        var collaborationSettings = (enriched["collaborationMode"] as JObject)?["settings"] as JObject;
+        var model = NormalizeMetadata(enriched["model"]?.Value<string>())
+            ?? NormalizeMetadata(collaborationSettings?["model"]?.Value<string>())
+            ?? NormalizeMetadata(fallbackModel);
         if (string.IsNullOrWhiteSpace(model))
         {
             return enriched;
         }
 
-        var reasoningEffort = ResolveReasoningEffort(enriched, fallbackReasoningEffort);
+        var reasoningEffort = NormalizeMetadata(enriched["effort"]?.Value<string>())
+            ?? NormalizeMetadata(enriched["reasoningEffort"]?.Value<string>())
+            ?? NormalizeMetadata(collaborationSettings?["reasoning_effort"]?.Value<string>())
+            ?? NormalizeMetadata(fallbackReasoningEffort);
         var runtimeInstructions = BuildRuntimeInstructions(model!, reasoningEffort);
         if (SupportsThreadDeveloperInstructions(method))
         {
@@ -35,29 +41,14 @@ internal static class CodexRuntimeIdentityContext
                 runtimeInstructions);
         }
         else if (string.Equals(method, "turn/start", StringComparison.Ordinal)
-            && enriched["collaborationMode"]?["settings"] is JObject modeSettings)
+            && collaborationSettings is not null)
         {
-            modeSettings["developer_instructions"] = UpsertRuntimeInstructions(
-                modeSettings["developer_instructions"]?.Value<string>(),
+            collaborationSettings["developer_instructions"] = UpsertRuntimeInstructions(
+                collaborationSettings["developer_instructions"]?.Value<string>(),
                 runtimeInstructions);
         }
 
         return enriched;
-    }
-
-    private static string? ResolveModel(JObject parameters, string? fallbackModel)
-    {
-        return NormalizeMetadata(parameters["model"]?.Value<string>())
-            ?? NormalizeMetadata(parameters["collaborationMode"]?["settings"]?["model"]?.Value<string>())
-            ?? NormalizeMetadata(fallbackModel);
-    }
-
-    private static string? ResolveReasoningEffort(JObject parameters, string? fallbackReasoningEffort)
-    {
-        return NormalizeMetadata(parameters["effort"]?.Value<string>())
-            ?? NormalizeMetadata(parameters["reasoningEffort"]?.Value<string>())
-            ?? NormalizeMetadata(parameters["collaborationMode"]?["settings"]?["reasoning_effort"]?.Value<string>())
-            ?? NormalizeMetadata(fallbackReasoningEffort);
     }
 
     private static bool SupportsThreadDeveloperInstructions(string method)

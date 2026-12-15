@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CodexVsix.Models;
@@ -79,6 +80,116 @@ public sealed class CodexProcessServiceProtocolTests
         service.Dispose();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    [Theory]
+    [InlineData("delayed-completion")]
+    [InlineData("rejected")]
+    [InlineData("unanswered")]
+    [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The fixture signals completion on a background protocol reader.")]
+    public async Task InterruptFinishesOnlyAfterTheServerCompletesOrIsReplaced(string scenario)
+    {
+        using var directory = new TemporaryDirectory();
+        using var process = new CodexProcessService();
+        using var cancel = new CancellationTokenSource();
+        var settings = CreateSimulatedServer(directory.Path, scenario);
+        var ready = WaitForTurnStartAsync(process);
+        var initialPid = await ReadServerPidAsync(process, settings);
+        var turn = StartFixtureTurnAsync(process, settings, cancel.Token);
+        if (await Task.WhenAny(ready, turn, Task.Delay(10000)) == turn) await turn;
+        Assert.True(ready.IsCompleted, "The simulated server did not start a turn.");
+        cancel.Cancel();
+        var cancelTask = process.CancelActiveTurnAsync();
+
+        var interruptLog = Path.Combine(directory.Path, "interrupt.log");
+        await WaitForFileAsync(interruptLog);
+        if (scenario == "delayed-completion")
+        {
+            Assert.False(turn.IsCompleted);
+            Assert.False(cancelTask.IsCompleted);
+            File.WriteAllText(Path.Combine(directory.Path, "release"), "");
+        }
+        else if (scenario == "unanswered")
+        {
+            Assert.False(turn.IsCompleted);
+        }
+
+        Assert.Same(cancelTask, await Task.WhenAny(cancelTask, Task.Delay(12000)));
+        await cancelTask;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => turn);
+        Assert.Single(File.ReadAllLines(interruptLog));
+        var finalPid = await ReadServerPidAsync(process, settings);
+        if (scenario == "delayed-completion") Assert.Equal(initialPid, finalPid);
+        else Assert.NotEqual(initialPid, finalPid);
+    }
+
+    private static Task<int> StartFixtureTurnAsync(CodexProcessService process, CodexExtensionSettings settings, CancellationToken token) =>
+        process.ExecuteAsync("synthetic fixture", settings, Array.Empty<string>(), "", _ => { }, _ => { }, null, null, token);
+
+    private static async Task<int> ReadServerPidAsync(CodexProcessService process, CodexExtensionSettings settings)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var result = await process.InvokeAppServerRequestAsync(settings, "fixture/pid", new JObject(), timeout.Token);
+        return result!["pid"]!.Value<int>();
+    }
+
+    private static Task WaitForTurnStartAsync(CodexProcessService process)
+    {
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.AppServerNotificationReceived += (method, _) =>
+        {
+            if (method == "fixture/turn-ready") ready.TrySetResult(true);
+        };
+        return ready.Task;
+    }
+
+    private static async Task WaitForFileAsync(string path)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!File.Exists(path)) await Task.Delay(25, timeout.Token);
+    }
+
+    private static CodexExtensionSettings CreateSimulatedServer(string workspace, string scenario)
+    {
+        var executable = Path.Combine(workspace, "simulated-codex.ps1");
+        File.WriteAllText(executable, @"
+function Send($value) { [Console]::WriteLine(($value | ConvertTo-Json -Compress -Depth 10)) }
+$fixture = Split-Path -Parent $PSCommandPath
+while ($line = [Console]::ReadLine()) {
+    $request = $line | ConvertFrom-Json
+    if ($null -eq $request.id) { continue }
+    $reply = @{id=$request.id;result=@{}}
+    switch ($request.method) {
+        'fixture/pid' { $reply.result = @{pid=$PID}; Send $reply }
+        'thread/start' { $reply.result = @{thread=@{id='fixture-thread'}}; Send $reply }
+        'skills/list' { $reply.result = @{data=@()}; Send $reply }
+        'turn/start' {
+            $turn = @{id='fixture-turn';status='inProgress'}
+            $reply.result = @{turn=$turn}; Send $reply
+            Send @{method='turn/started';params=@{threadId='fixture-thread';turn=$turn}}
+            Send @{method='fixture/turn-ready';params=@{}}
+        }
+        'turn/interrupt' {
+            [IO.File]::AppendAllText((Join-Path $fixture 'interrupt.log'), ('interrupt' + [Environment]::NewLine))
+            switch ($env:CODEX_VSIX_TEST_SCENARIO) {
+                'delayed-completion' {
+                    Send $reply
+                    while (!(Test-Path -LiteralPath (Join-Path $fixture 'release'))) { Start-Sleep -Milliseconds 20 }
+                    Send @{method='turn/completed';params=@{threadId='fixture-thread';turn=@{id='fixture-turn';status='interrupted'}}}
+                }
+                'rejected' { Send @{id=$request.id;error=@{code=-32000;message='fixture rejected interrupt'}} }
+            }
+        }
+        default { Send $reply }
+    }
+}
+");
+        return new CodexExtensionSettings
+        {
+            CodexExecutablePath = executable,
+            WorkingDirectory = workspace,
+            EnvironmentVariables = "CODEX_VSIX_TEST_SCENARIO=" + scenario
+        };
     }
 
     [Fact]

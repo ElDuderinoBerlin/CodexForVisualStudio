@@ -22,7 +22,7 @@ Die folgenden Aufgaben sind offen. P1 steht für einen Fehler im Kernablauf, P2 
 `CancelAsync` löst zuerst den CancellationToken aus und ruft danach `CancelActiveTurnAsync` auf. Die Token-Registrierung stößt ihren eigenen `turn/interrupt` an. Sobald dieser Pfad `InterruptRequested` setzt, wertet der zweite Aufruf das Flag als erfolgreichen Interrupt und schließt den lokalen Turn ab. Die Serverantwort kann zu diesem Zeitpunkt noch ausstehen. Wenn der Server den Interrupt ablehnt oder hängen bleibt, greift der Neustart-Fallback im zweiten Aufruf nicht. Die Oberfläche kann wieder Eingaben annehmen, während der vorherige Turn auf dem Server weiterläuft. [WPF-Abbruch, Zeile 1901](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L1901) · [Token-Registrierung, Zeile 180](CodexVsix/Services/CodexProcessService.cs#L180) · [Abbruch-Fallback, Zeile 245](CodexVsix/Services/CodexProcessService.cs#L245) · [Interrupt, Zeile 1947](CodexVsix/Services/CodexProcessService.cs#L1947)
 
 - [x] ✅ Pro Turn einen gemeinsamen Abbruchvorgang mit begrenzter Wartezeit verwenden. Das Ergebnis des tatsächlichen Interrupts steuert den Fallback. Protokolltests prüfen Bestätigung, Ablehnung, ausbleibende Antwort und einen weiterhin laufenden Turn.
-- [ ] Mit einem simulierten App-Server prüfen, dass ein verzögerter, abgelehnter oder ausbleibender Interrupt den lokalen Turn erst nach dem vorgesehenen Abbruch oder Neustart freigibt.
+- [x] ✅ Mit einem simulierten JSON-RPC-App-Server geprüft. Bei verzögerter Beendigung blieb der Turn bis zum Abschluss aktiv. Bei Ablehnung oder ausbleibender Antwort wurde der Server ersetzt. Pro Turn ging genau ein Interrupt ab.
 
 ### R02 · P2 · Laufende Vorgänge können beim Beenden auf freigegebene Semaphore zugreifen
 
