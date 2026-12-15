@@ -147,6 +147,14 @@ try {
         throw "Packaged manifest version '$manifestVersion' does not match '$ExpectedVersion'."
     }
 
+    $workerVersion = (Get-Item -LiteralPath (Join-Path $extractPath 'git-worker/CodexGitWorker.exe')).VersionInfo
+    if ($workerVersion.CompanyName -cne 'Martin Martinsson' -or
+        $workerVersion.ProductName -cne 'Codex for Visual Studio (Martinsson Fork)' -or
+        $workerVersion.LegalCopyright -notmatch 'Martin Martinsson.*Rodrigo Jager' -or
+        $workerVersion.FileVersion -ne "$manifestVersion.0") {
+        throw 'The packaged worker has incorrect product, company, copyright or version metadata.'
+    }
+
     $assemblyPath = Join-Path $extractPath "CodexForVisualStudio.dll"
     $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($assemblyPath).Version.ToString()
     if (-not [string]::IsNullOrWhiteSpace($ExpectedVersion) -and $assemblyVersion -ne "$ExpectedVersion.0") {

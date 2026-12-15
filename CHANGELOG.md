@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.13 - 2026-12-16
+
+- Add the fork's product name, publisher, and copyright attribution to the Windows file properties of the external worker. Retain the original project's copyright notice.
+
 ## 1.3.12 - 2026-12-15
 
 - Give the Martinsson fork its own VSIX identity, publisher, display name, and Visual Studio registrations. Extension Manager can show the fork as a separate entry with links to its GitHub repository.

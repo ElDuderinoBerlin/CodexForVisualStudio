@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <Company>Martin Martinsson</Company>
+    <Product>Codex for Visual Studio (Martinsson Fork)</Product>
+    <AssemblyTitle>Codex for Visual Studio Worker</AssemblyTitle>
+    <Description>External worker for Codex App Server supervision and Git snapshots</Description>
+    <Copyright>Worker changes copyright © 2026 Martin Martinsson. Original project copyright © 2026 Rodrigo Jager.</Copyright>
     <TargetFramework>net11.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
