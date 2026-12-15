@@ -13,7 +13,7 @@ Geprüft wurden beide Projekte aus [CodexVs2026Extension.sln](CodexVs2026Extensi
 - [x] ✅ Das vorhandene unsignierte Release-VSIX 1.3.8 mit dem Paketprüfskript verifiziert. [Paketprüfskript](scripts/Test-VsixPackage.ps1)
 - [x] ✅ Den Git-Umbenennungsfall in einem isolierten temporären Repository und den Gesprächswechsel im JavaScript mit simulierten Host-Nachrichten geprüft.
 
-Die folgenden Aufgaben sind offen. P1 steht für einen Fehler im Kernablauf, P2 für eine konkrete Fehlfunktion oder ein Risiko für gespeicherten Zustand und P3 für eine Lücke in der Testabsicherung. Die weiteren Befunde beruhen auf statischer Analyse. Interaktive Tests im Visual-Studio-Host stehen aus.
+P1 steht für einen Fehler im Kernablauf, P2 für eine konkrete Fehlfunktion oder ein Risiko für gespeicherten Zustand und P3 für eine Lücke in der Testabsicherung. Die Fundstellen beziehen sich auf den jeweiligen Befund im Ausgangsstand. Die Häkchen dokumentieren die anschließende Umsetzung und Prüfung.
 
 ## Phase 1 · Abbruch und Beenden des App-Servers
 
@@ -85,4 +85,6 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 
 - [x] ✅ Modellkatalog ergänzt. Der lokale Codex-App-Server lieferte `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.2-astra` und `gpt-6.1-terra` über `model/list`. Bei einer Live-Abfrage gelten die jeweils gemeldeten Modelle und Reasoning-Optionen. [Codex App Server](https://learn.chatgpt.com/docs/app-server#list-models-modellist)
 - [x] ✅ Unified Diffs pro Datei in den nativen Visual-Studio-Inline-Vergleich leiten. Geprüft sind die Erzeugung der beiden Ansichten, hinzugefügte und gelöschte Dateien sowie Aktualisierungen ohne Fokuswechsel am Controller. Die Ansicht zeigt die im Patch enthaltenen Codeausschnitte.
-- [ ] Den rot-grünen Inline-Vergleich interaktiv im Visual-Studio-Host prüfen.
+- [x] ✅ Rot-grünen Inline-Vergleich mit **Keep** und **Undo** im experimentellen Visual Studio 2026 gesichtet. Die Test-VSIX leitete einen synthetischen Unified Diff durch die reguläre WebView-Bridge. Keep ließ die Beispieldatei unverändert. Undo nahm die gezeigte Änderung zurück. Für bestehende lokale Dateien ist Undo verfügbar, wenn die Datei gespeichert ist und der Rückwärts-Patch noch passt. Hinzugefügte, gelöschte oder umbenannte Dateien lassen sich in der Ansicht prüfen.
+
+**Abschlussprüfung für 1.3.9** · 210 Release-Tests bestanden. Der Node.js-Verlaufstest und die VSIX-Paketprüfung waren erfolgreich. Die bereitgestellte Release-VSIX enthält das reguläre Produkt ohne den temporären Host-Testaufbau.

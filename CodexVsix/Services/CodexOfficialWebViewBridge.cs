@@ -73,9 +73,13 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         _broadcastQueryInvalidation = broadcastQueryInvalidation;
         _isSettingsSurface = isSettingsSurface;
         _routeChanged = routeChanged;
-        _diffArtifacts = new CodexDiffArtifactController(
-            Path.Combine(Path.GetTempPath(), "CodexVsix", "artifacts"),
-            CodexInlineDiffWindow.Open);
+        _diffArtifacts = new CodexDiffArtifactController((file, directory) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return CodexInlineDiffWindow.Open(file, Directory.Exists(directory)
+                ? current => _gitService.UndoFileReviewAsync(directory, current, _solutionContextService.HasUnsavedChangesAsync, CancellationToken.None)
+                : null);
+        });
         _appServerRequestRelay = new CodexAppServerRequestRelay(Post);
         _appServerRequestForwarder = _appServerRequestRelay.ForwardAsync;
         _historyWindowController = new CodexWebViewHistoryWindowController(PostHistoryWindowStatus);
@@ -270,7 +274,8 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 var diffKey = message["conversationId"]?.Value<string>()
                     ?? message["threadId"]?.Value<string>() ?? string.Empty;
                 if (type == "show-diff")
-                    _diffArtifacts.Show(diffKey, message["unifiedDiff"]?.Value<string>());
+                    _diffArtifacts.Show(diffKey, message["unifiedDiff"]?.Value<string>(),
+                        message["cwd"]?.Value<string>() ?? string.Empty);
                 else
                     _diffArtifacts.UpdateIfOpen(diffKey, message["unifiedDiff"]?.Value<string>());
                 return;

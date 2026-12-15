@@ -256,6 +256,30 @@ public sealed class CodexGitServiceTests
         if (editAfterRename) Assert.Contains("+new content", diff);
     }
 
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task InlineUndoRevertsOnlyTheDisplayedHunkAndRejectsADivergentChange(string newline)
+    {
+        using var directory = CreateRepositoryWithFeatureCommit();
+        const string patch = "diff --git a/tracked.txt b/tracked.txt\n--- a/tracked.txt\n+++ b/tracked.txt\n" +
+            "@@ -1,3 +1,3 @@\n initial line\n-feature line\n+review change\n stable context\n";
+        var file = Assert.Single(CodexDiffArtifactController.Parse(patch));
+        var path = Path.Combine(directory.Path, "tracked.txt");
+        var service = new CodexGitService();
+        string Lines(params string[] values) => string.Join(newline, values) + newline;
+        File.WriteAllText(path, Lines("initial line", "review change", "stable context", "unrelated edit"));
+
+        Assert.NotNull(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(true), CancellationToken.None));
+        Assert.Contains("review change", File.ReadAllText(path));
+        Assert.Null(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(false), CancellationToken.None));
+        Assert.Equal(Lines("initial line", "feature line", "stable context", "unrelated edit"), File.ReadAllText(path));
+
+        File.WriteAllText(path, Lines("initial line", "manually changed"));
+        Assert.NotNull(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(false), CancellationToken.None));
+        Assert.Equal(Lines("initial line", "manually changed"), File.ReadAllText(path));
+    }
+
     private static TemporaryDirectory CreateRepositoryWithFeatureCommit()
     {
         var directory = new TemporaryDirectory();

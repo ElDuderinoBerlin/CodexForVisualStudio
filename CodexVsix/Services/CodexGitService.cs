@@ -1188,7 +1188,9 @@ internal sealed class CodexGitService
     private async Task<JObject> ApplyPatchAsync(
         JObject values,
         string cwd,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? reversePath = null,
+        bool reverseFileUsesCrlf = false)
     {
         var patch = ExtractString(values, "patch", "unifiedDiff", "diff", "content");
         if (string.IsNullOrWhiteSpace(patch) && values["patches"] is JArray patches)
@@ -1222,9 +1224,14 @@ internal sealed class CodexGitService
         File.WriteAllText(patchPath, patch!, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         try
         {
+            var arguments = reversePath is null ? new[] { "apply" } : new[]
+            {
+                "-c", reverseFileUsesCrlf ? "core.autocrlf=true" : "core.autocrlf=false",
+                "apply", "--reverse", "--include=" + reversePath
+            };
             var check = await RunGitAsync(
                 root,
-                new[] { "apply", "--check", patchPath },
+                arguments.Concat(new[] { "--check", patchPath }),
                 cancellationToken).ConfigureAwait(false);
             if (!check.Success)
             {
@@ -1233,7 +1240,7 @@ internal sealed class CodexGitService
 
             var apply = await RunGitAsync(
                 root,
-                new[] { "apply", "--whitespace=nowarn", patchPath },
+                arguments.Concat(new[] { "--whitespace=nowarn", patchPath }),
                 cancellationToken).ConfigureAwait(false);
             return apply.Success
                 ? BuildPatchResult(true, patchPaths, Array.Empty<string>(), apply)
@@ -1249,6 +1256,42 @@ internal sealed class CodexGitService
             {
             }
         }
+    }
+
+    internal async Task<string?> UndoFileReviewAsync(string directory, CodexDiffArtifactController.FileDiff file,
+        Func<string, Task<bool>> hasUnsavedChanges, CancellationToken cancellationToken)
+    {
+        if (file.Patch is null || !Directory.Exists(directory)) return "This change cannot be undone from this comparison.";
+        var root = await ResolveGitRootAsync(directory, cancellationToken).ConfigureAwait(false) ?? directory;
+        var path = Path.Combine(root, file.Path.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(path)) return "The file is no longer available.";
+
+        for (string? item = path; item is not null && !string.Equals(item, root, StringComparison.OrdinalIgnoreCase);
+            item = Path.GetDirectoryName(item))
+        {
+            if ((File.GetAttributes(item) & FileAttributes.ReparsePoint) != 0)
+                return "Undo is unavailable for linked files.";
+        }
+
+        if (await hasUnsavedChanges(path).ConfigureAwait(false)) return "Save the file before undoing the changes.";
+        var result = await ApplyPatchAsync(new JObject { ["patch"] = file.Patch }, root, cancellationToken,
+            reversePath: file.Path, reverseFileUsesCrlf: FirstLineUsesCrlf(path)).ConfigureAwait(false);
+        if (result["success"]?.Value<bool>() == true) return null;
+        return "The displayed changes could not be undone. The file may have changed since this comparison opened.";
+    }
+
+    private static bool FirstLineUsesCrlf(string path)
+    {
+        using var stream = new BufferedStream(File.OpenRead(path));
+        var previous = -1;
+        int next;
+        while ((next = stream.ReadByte()) != -1)
+        {
+            if (next == '\n') return previous == '\r';
+            previous = next;
+        }
+
+        return false;
     }
 
     private async Task<JArray> ListWorktreesAsync(string cwd, CancellationToken cancellationToken)

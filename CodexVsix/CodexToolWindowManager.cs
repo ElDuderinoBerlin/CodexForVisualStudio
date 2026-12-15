@@ -20,6 +20,12 @@ internal static class CodexToolWindowManager
         _package = package;
     }
 
+    internal static UI.CodexInlineDiffWindow? CreateDiffWindow(int id)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return _package?.FindToolWindow(typeof(UI.CodexInlineDiffWindow), id, true) as UI.CodexInlineDiffWindow;
+    }
+
     public static void ShowSettingsToolWindow(string section)
     {
         ShowSettingsToolWindowAsync(section).FileAndForget("CodexVsix/ShowSettingsToolWindow");

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.9 - 2026-12-15
+
+- Open Codex file changes in the Visual Studio inline editor with a bottom bar to keep changes or undo the displayed patch in an existing local file.
+- Preserve optional model and reasoning metadata when the CLI supplies a null collaboration mode.
+
 ## 1.3.8 - 2026-10-23
 
 ### Fixed

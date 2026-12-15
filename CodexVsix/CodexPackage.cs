@@ -15,6 +15,7 @@ namespace CodexVsix;
 [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideToolWindow(typeof(CodexToolWindow))]
 [ProvideToolWindow(typeof(CodexSettingsToolWindow))]
+[ProvideToolWindow(typeof(UI.CodexInlineDiffWindow), MultiInstances = true, Transient = true)]
 [Guid(GuidList.PackageString)]
 public sealed class CodexPackage : AsyncPackage
 {

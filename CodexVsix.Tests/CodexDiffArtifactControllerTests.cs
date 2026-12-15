@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using CodexVsix.Services;
 using Xunit;
 
@@ -14,24 +13,17 @@ public sealed class CodexDiffArtifactControllerTests
     [Fact]
     public void AutomaticUpdatesDoNotCreateFilesOrOpenTabs()
     {
-        using var temp = new TemporaryDirectory();
-        var controller = new CodexDiffArtifactController(temp.Path,
-            (_, _, _) => throw new InvalidOperationException("Automatic updates must not open a tab"));
+        var controller = new CodexDiffArtifactController(
+            (_, _) => throw new InvalidOperationException("Automatic updates must not open a tab"));
         controller.UpdateIfOpen("thread", Patch("sample.cs", "old", "new"));
-        Assert.Empty(Directory.GetFiles(temp.Path));
     }
 
     [Fact]
     public void PerFileTabsStayWithTheirConversationAndUpdatesDoNotActivateThem()
     {
-        using var temp = new TemporaryDirectory();
         var tabs = new Dictionary<string, Window>();
-        var controller = new CodexDiffArtifactController(temp.Path, (before, after, title) =>
-        {
-            Assert.Equal(".cs", Path.GetExtension(after));
-            return tabs[title] = new Window(File.ReadAllText(before), File.ReadAllText(after));
-        });
-        controller.Show("a", Patch("one.cs", "old", "new") + Patch("two.cs", "other", "edited"));
+        var controller = new CodexDiffArtifactController((file, _) => tabs[file.Path] = new Window(file.Before, file.After));
+        controller.Show("a", Patch("one.cs", "old", "new") + Patch("two.cs", "other", "edited"), "workspace");
         Assert.Equal(2, tabs.Count);
         Assert.Equal(new[] { true }, tabs["one.cs"].Activations);
         Assert.Equal(new[] { false }, tabs["two.cs"].Activations);
@@ -47,7 +39,7 @@ public sealed class CodexDiffArtifactControllerTests
         tabs["one.cs"].Closed = true;
         controller.UpdateIfOpen("a", Patch("one.cs", "old", "closed"));
         Assert.Equal("context\nupdated\n", tabs["one.cs"].After);
-        controller.Show("a", Patch("one.cs", "old", "reopened"));
+        controller.Show("a", Patch("one.cs", "old", "reopened"), "workspace");
         Assert.Equal("context\nreopened\n", tabs["one.cs"].After);
     }
 
@@ -63,12 +55,14 @@ public sealed class CodexDiffArtifactControllerTests
                 Assert.Equal("new.cs", added.Path);
                 Assert.Empty(added.Before);
                 Assert.Equal("new\n", added.After);
+                Assert.False(added.CanUndo);
             },
             deleted =>
             {
                 Assert.Equal("old.cs", deleted.Path);
                 Assert.Equal("old", deleted.Before);
                 Assert.Empty(deleted.After);
+                Assert.False(deleted.CanUndo);
             });
     }
 
@@ -80,11 +74,11 @@ public sealed class CodexDiffArtifactControllerTests
         public bool Closed { get; set; }
         public List<bool> Activations { get; } = new();
 
-        public bool TryUpdate(string before, string after)
+        public bool TryUpdate(CodexDiffArtifactController.FileDiff file)
         {
             if (Closed) return false;
-            Before = before;
-            After = after;
+            Before = file.Before;
+            After = file.After;
             return true;
         }
 
