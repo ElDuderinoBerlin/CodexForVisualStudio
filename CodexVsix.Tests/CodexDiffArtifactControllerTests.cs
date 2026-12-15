@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using CodexVsix.Services;
 using Xunit;
 
@@ -15,32 +14,34 @@ public sealed class CodexDiffArtifactControllerTests
     {
         var controller = new CodexDiffArtifactController(
             (_, _) => throw new InvalidOperationException("Automatic updates must not open a tab"));
-        controller.UpdateIfOpen("thread", Patch("sample.cs", "old", "new"));
+        controller.UpdateIfOpen("thread", CodexDiffArtifactController.Index(Patch("sample.cs", "old", "new")));
     }
 
     [Fact]
-    public void PerFileTabsStayWithTheirConversationAndUpdatesDoNotActivateThem()
+    public void OneTabPerConversationListsAllFilesAndUpdatesWithoutActivating()
     {
-        var tabs = new Dictionary<string, Window>();
-        var controller = new CodexDiffArtifactController((file, _) => tabs[file.Path] = new Window(file.Before, file.After));
-        controller.Show("a", Patch("one.cs", "old", "new") + Patch("two.cs", "other", "edited"), "workspace");
-        Assert.Equal(2, tabs.Count);
-        Assert.Equal(new[] { true }, tabs["one.cs"].Activations);
-        Assert.Equal(new[] { false }, tabs["two.cs"].Activations);
-        Assert.Equal("context\nold\n", tabs["one.cs"].Before);
-        Assert.Equal("context\nnew\n", tabs["one.cs"].After);
+        var first = CodexDiffArtifactController.Index(Patch("one.cs", "old", "new") + Patch("two.cs", "other", "edited"));
+        var window = new Window(first);
+        var created = 0;
+        var controller = new CodexDiffArtifactController((_, _) => { created++; return window; });
+        controller.Show("a", first, "workspace");
+        Assert.Equal(1, created);
+        Assert.Equal(new[] { "one.cs", "two.cs" }, window.Patch.Paths);
+        Assert.Equal("context\nedited\n", window.Patch.ReadFile("two.cs")!.After);
 
-        controller.UpdateIfOpen("b", Patch("one.cs", "old", "unrelated"));
-        Assert.Equal("context\nnew\n", tabs["one.cs"].After);
-        controller.UpdateIfOpen("a", Patch("one.cs", "old", "updated"));
-        Assert.Equal("context\nupdated\n", tabs["one.cs"].After);
-        Assert.Single(tabs["one.cs"].Activations);
+        var update = CodexDiffArtifactController.Index(Patch("one.cs", "old", "updated") + Patch("two.cs", "other", "edited"));
+        controller.UpdateIfOpen("b", update);
+        Assert.Same(first, window.Patch);
+        controller.UpdateIfOpen("a", update);
+        Assert.Same(update, window.Patch);
+        Assert.True(update.HasSameFile(first, "two.cs"));
+        Assert.False(update.HasSameFile(first, "one.cs"));
+        Assert.Equal("context\nupdated\n", window.Patch.ReadFile("one.cs")!.After);
+        Assert.Equal(1, window.Activations);
 
-        tabs["one.cs"].Closed = true;
-        controller.UpdateIfOpen("a", Patch("one.cs", "old", "closed"));
-        Assert.Equal("context\nupdated\n", tabs["one.cs"].After);
-        controller.Show("a", Patch("one.cs", "old", "reopened"), "workspace");
-        Assert.Equal("context\nreopened\n", tabs["one.cs"].After);
+        window.IsOpen = false;
+        controller.UpdateIfOpen("a", first);
+        Assert.Same(update, window.Patch);
     }
 
     [Fact]
@@ -68,20 +69,11 @@ public sealed class CodexDiffArtifactControllerTests
 
     private sealed class Window : ICodexDiffWindow
     {
-        public Window(string before, string after) { Before = before; After = after; }
-        public string Before { get; private set; }
-        public string After { get; private set; }
-        public bool Closed { get; set; }
-        public List<bool> Activations { get; } = new();
-
-        public bool TryUpdate(CodexDiffArtifactController.FileDiff file)
-        {
-            if (Closed) return false;
-            Before = file.Before;
-            After = file.After;
-            return true;
-        }
-
-        public void Show(bool activate) => Activations.Add(activate);
+        public Window(CodexDiffArtifactController.PatchIndex patch) => Patch = patch;
+        public CodexDiffArtifactController.PatchIndex Patch { get; private set; }
+        public bool IsOpen { get; set; } = true;
+        public int Activations { get; private set; }
+        public void SetPatch(CodexDiffArtifactController.PatchIndex patch) => Patch = patch;
+        public void Show() => Activations++;
     }
 }

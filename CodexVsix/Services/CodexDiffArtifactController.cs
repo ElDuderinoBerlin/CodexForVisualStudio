@@ -2,90 +2,114 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace CodexVsix.Services;
 
 // Used on the UI thread so document updates cannot race a tab close.
 internal sealed class CodexDiffArtifactController
 {
-    private readonly Dictionary<(string Conversation, string Path), ICodexDiffWindow> _windows = new();
-    private readonly Func<FileDiff, string, ICodexDiffWindow?> _openComparison;
+    private readonly Dictionary<string, ICodexDiffWindow> _windows = new(StringComparer.Ordinal);
+    private readonly Func<PatchIndex, string, ICodexDiffWindow?> _openComparison;
 
-    internal CodexDiffArtifactController(Func<FileDiff, string, ICodexDiffWindow?> openComparison)
+    internal CodexDiffArtifactController(Func<PatchIndex, string, ICodexDiffWindow?> openComparison)
     {
         _openComparison = openComparison;
     }
 
-    internal void Show(string key, string? content, string workingDirectory)
-    {
-        var activate = true;
-        foreach (var file in Parse(content))
-        {
-            var windowKey = (key, file.Path);
-            if (!_windows.TryGetValue(windowKey, out var window) || !window.TryUpdate(file))
-            {
-                _windows.Remove(windowKey);
-                window = _openComparison(file, workingDirectory);
-                if (window is null) continue;
-                _windows[windowKey] = window;
-            }
+    internal bool IsOpen(string key) => _windows.TryGetValue(key, out var window) && window.IsOpen;
 
-            window.Show(activate);
-            activate = false;
+    internal void Show(string key, PatchIndex patch, string workingDirectory)
+    {
+        if (patch.Paths.Count == 0) return;
+        if (!_windows.TryGetValue(key, out var window) || !window.IsOpen)
+        {
+            _windows.Remove(key);
+            window = _openComparison(patch, workingDirectory);
+            if (window is null) return;
+            _windows.Add(key, window);
         }
+        else window.SetPatch(patch);
+
+        window.Show();
     }
 
-    internal void UpdateIfOpen(string key, string? content)
+    internal void UpdateIfOpen(string key, PatchIndex patch)
     {
-        if (content is null) return;
-        var open = _windows.Where(entry => entry.Key.Conversation == key).ToArray();
-        if (open.Length == 0) return;
-
-        var files = new Dictionary<string, FileDiff>(StringComparer.Ordinal);
-        foreach (var file in Parse(content)) files[file.Path] = file;
-        foreach (var entry in open)
-        {
-            if (!files.TryGetValue(entry.Key.Path, out var file) && content.Length != 0) continue;
-            if (!entry.Value.TryUpdate(file ?? new FileDiff(entry.Key.Path, string.Empty, string.Empty, null))) _windows.Remove(entry.Key);
-        }
+        if (IsOpen(key)) _windows[key].SetPatch(patch);
     }
 
     internal static IEnumerable<FileDiff> Parse(string? content)
     {
-        if (string.IsNullOrEmpty(content)) yield break;
+        var index = Index(content ?? string.Empty);
+        return index.Paths.Select(path => index.ReadFile(path)!);
+    }
+
+    internal static PatchIndex Index(string content, CancellationToken cancellationToken = default)
+    {
+        var files = new Dictionary<string, PatchSection>(StringComparer.Ordinal);
+        var paths = new List<string>();
         string? beforePath = null;
-        string? path = null;
         string? afterPath = null;
+        var sectionStart = 0;
+        var hasHunk = false;
+
+        void CompleteSection(int end)
+        {
+            var path = afterPath ?? beforePath;
+            if (path is null || !hasHunk) return;
+            if (!files.ContainsKey(path)) paths.Add(path);
+            files[path] = new PatchSection(sectionStart, end - sectionStart, beforePath == afterPath);
+        }
+
+        for (var start = 0; start < content.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var end = content.IndexOf('\n', start);
+            if (end < 0) end = content.Length;
+            var length = end - start;
+            if (length > 0 && content[end - 1] == '\r') length--;
+
+            if (StartsAt(content, start, length, "diff --git "))
+            {
+                CompleteSection(start);
+                sectionStart = start;
+                beforePath = afterPath = null;
+                hasHunk = false;
+            }
+            else if (StartsAt(content, start, length, "@@ ")) hasHunk = true;
+            else if (!hasHunk && StartsAt(content, start, length, "--- "))
+            {
+                beforePath = ReadPath(content.Substring(start + 4, length - 4));
+            }
+            else if (!hasHunk && StartsAt(content, start, length, "+++ "))
+            {
+                afterPath = ReadPath(content.Substring(start + 4, length - 4));
+            }
+            start = end + 1;
+        }
+
+        CompleteSection(content.Length);
+        return new PatchIndex(content, paths, files);
+    }
+
+    private static bool StartsAt(string content, int start, int length, string prefix) =>
+        length >= prefix.Length && string.CompareOrdinal(content, start, prefix, 0, prefix.Length) == 0;
+
+    private static FileDiff ReadSection(string path, bool samePath, string content, CancellationToken cancellationToken)
+    {
         var before = new List<string>();
         var after = new List<string>();
         var hunks = new List<string>();
         var previousPrefix = '\0';
         var inHunk = false;
-        foreach (var line in content!.Replace("\r\n", "\n").Split('\n'))
+        foreach (var line in content.Replace("\r\n", "\n").Split('\n'))
         {
-            if (line.StartsWith("diff --git ", StringComparison.Ordinal))
-            {
-                if (path is not null && inHunk) yield return BuildFileDiff(path, beforePath == afterPath, before, after, hunks);
-                before.Clear();
-                after.Clear();
-                hunks.Clear();
-                path = beforePath = afterPath = null;
-                inHunk = false;
-                previousPrefix = '\0';
-            }
-            else if (line.StartsWith("@@ ", StringComparison.Ordinal))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (line.StartsWith("@@ ", StringComparison.Ordinal))
             {
                 inHunk = true;
                 hunks.Add(line);
-            }
-            else if (!inHunk && line.StartsWith("--- ", StringComparison.Ordinal))
-            {
-                beforePath = ReadPath(line.Substring(4));
-            }
-            else if (!inHunk && line.StartsWith("+++ ", StringComparison.Ordinal))
-            {
-                afterPath = ReadPath(line.Substring(4));
-                path = afterPath ?? beforePath;
             }
             else if (inHunk && line.Length > 0)
             {
@@ -104,7 +128,7 @@ internal sealed class CodexDiffArtifactController
             }
         }
 
-        if (path is not null && inHunk) yield return BuildFileDiff(path, beforePath == afterPath, before, after, hunks);
+        return BuildFileDiff(path, samePath, before, after, hunks);
     }
 
     private static FileDiff BuildFileDiff(string path, bool samePath, List<string> before, List<string> after, List<string> hunks)
@@ -147,10 +171,51 @@ internal sealed class CodexDiffArtifactController
         internal string? Patch { get; }
         internal bool CanUndo => Patch is not null;
     }
+
+    internal readonly struct PatchSection
+    {
+        internal PatchSection(int start, int length, bool samePath)
+        {
+            Start = start;
+            Length = length;
+            SamePath = samePath;
+        }
+
+        internal int Start { get; }
+        internal int Length { get; }
+        internal bool SamePath { get; }
+    }
+
+    internal sealed class PatchIndex
+    {
+        private readonly string _content;
+        private readonly Dictionary<string, PatchSection> _files;
+
+        internal PatchIndex(string content, List<string> paths, Dictionary<string, PatchSection> files)
+        {
+            _content = content;
+            Paths = paths.AsReadOnly();
+            _files = files;
+        }
+
+        internal IReadOnlyList<string> Paths { get; }
+
+        internal FileDiff? ReadFile(string path, CancellationToken cancellationToken = default) =>
+            _files.TryGetValue(path, out var section)
+                ? ReadSection(path, section.SamePath, _content.Substring(section.Start, section.Length), cancellationToken)
+                : null;
+
+        internal bool HasSameFile(PatchIndex? previous, string path) =>
+            previous is not null && _files.TryGetValue(path, out var current)
+            && previous._files.TryGetValue(path, out var old)
+            && current.Length == old.Length
+            && string.CompareOrdinal(_content, current.Start, previous._content, old.Start, current.Length) == 0;
+    }
 }
 
 internal interface ICodexDiffWindow
 {
-    bool TryUpdate(CodexDiffArtifactController.FileDiff file);
-    void Show(bool activate);
+    bool IsOpen { get; }
+    void SetPatch(CodexDiffArtifactController.PatchIndex patch);
+    void Show();
 }

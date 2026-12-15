@@ -55,6 +55,8 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     private readonly Action<JToken>? _broadcastQueryInvalidation;
     private readonly bool _isSettingsSurface;
     private readonly CodexDiffArtifactController _diffArtifacts;
+    private readonly Dictionary<string, (CancellationTokenSource TokenSource, bool Show, string Directory, DateTime Deadline)> _pendingDiffs
+        = new(StringComparer.Ordinal);
     private readonly Action<string>? _routeChanged;
     private bool _disposed;
 
@@ -269,15 +271,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
 
             case "show-diff":
             case "update-diff-if-open":
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                if (_disposed) return;
-                var diffKey = message["conversationId"]?.Value<string>()
-                    ?? message["threadId"]?.Value<string>() ?? string.Empty;
-                if (type == "show-diff")
-                    _diffArtifacts.Show(diffKey, message["unifiedDiff"]?.Value<string>(),
-                        message["cwd"]?.Value<string>() ?? string.Empty);
-                else
-                    _diffArtifacts.UpdateIfOpen(diffKey, message["unifiedDiff"]?.Value<string>());
+                await PresentDiffAsync(message, type == "show-diff", cancellationToken).ConfigureAwait(false);
                 return;
 
             case "show-plan-summary":
@@ -305,6 +299,52 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     public void PostTheme()
     {
         PostThemeAsync().FileAndForget("CodexVsix/OfficialWebViewTheme");
+    }
+
+    private async Task PresentDiffAsync(JObject message, bool show, CancellationToken cancellationToken)
+    {
+        var content = message["unifiedDiff"]?.Value<string>();
+        if (content is null) return;
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (_disposed) return;
+        var key = message["conversationId"]?.Value<string>() ?? message["threadId"]?.Value<string>() ?? string.Empty;
+        var hasPending = _pendingDiffs.TryGetValue(key, out var previous);
+        if (!show && !hasPending && !_diffArtifacts.IsOpen(key)) return;
+
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var now = DateTime.UtcNow;
+        var request = (TokenSource: source, Show: show || (hasPending && previous.Show),
+            Directory: show ? message["cwd"]?.Value<string>() ?? string.Empty : previous.Directory ?? string.Empty,
+            Deadline: hasPending ? previous.Deadline : now.AddMilliseconds(120));
+        _pendingDiffs[key] = request;
+        if (hasPending) previous.TokenSource.Cancel();
+
+        try
+        {
+            if (!request.Show)
+            {
+                var delay = Math.Min(50, (request.Deadline - now).TotalMilliseconds);
+                if (delay > 0) await Task.Delay(TimeSpan.FromMilliseconds(delay), source.Token).ConfigureAwait(false);
+            }
+
+            var patch = await Task.Run(() => CodexDiffArtifactController.Index(content, source.Token), source.Token).ConfigureAwait(false);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(source.Token);
+            if (_disposed) return;
+            if (request.Show) _diffArtifacts.Show(key, patch, request.Directory);
+            else _diffArtifacts.UpdateIfOpen(key, patch);
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (_pendingDiffs.TryGetValue(key, out var current) && ReferenceEquals(current.TokenSource, source))
+            {
+                _pendingDiffs.Remove(key);
+            }
+        }
     }
 
     private async Task PostThemeAsync()

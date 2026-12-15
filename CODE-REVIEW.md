@@ -97,8 +97,8 @@ Geprüft wurden der native Inline-Vergleich, die Git-Review-Suche, die WebView-N
 
 Der Host wechselt vor dem Parsen in den UI-Thread. `show-diff` verarbeitet dort den gesamten Patch und erstellt pro Datei einen nativen Vergleichstab. `update-diff-if-open` parst denselben Patchumfang auch bei nur einem offenen Tab und ersetzt anschließend beide vollständigen Textpuffer. Je 15 synthetische, aufgewärmte Parserläufe ergaben im Median 0,15 ms für 10 Dateien, 1,17 ms für 100 Dateien und 17,71 ms für 500 Dateien mit je 100 hinzugefügten Zeilen. Bei 500 Dateien wurden dabei rund 21,8 MiB allokiert. Das Erstellen von Editor-Tabs, die WPF-Darstellung und der WebView-Transport sind darin nicht enthalten. [Bridge, Zeile 270](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L270) · [Tab-Erzeugung und Parser, Zeile 19](CodexVsix/Services/CodexDiffArtifactController.cs#L19) · [Pufferaktualisierung, Zeile 121](CodexVsix/UI/CodexInlineDiffWindow.cs#L121)
 
-- [ ] Patch außerhalb des UI-Threads analysieren und zunächst nur den gewählten Dateivergleich laden. Updates pro Gespräch bündeln und unveränderte Textpuffer überspringen.
-- [ ] Öffnen und wiederholtes Aktualisieren mit 10, 100 und 500 Dateien im Host messen. Zeit bis zur ersten sichtbaren Änderung und UI-Unterbrechungen erfassen.
+- [x] ✅ Patch-Index und gewählten Dateiausschnitt außerhalb des UI-Threads erstellen. Pro Gespräch gibt es einen Vergleich mit Dateiauswahl. Aktualisierungen werden zusammengefasst und unveränderte Puffer bleiben unangetastet.
+- [x] ✅ Im experimentellen Visual Studio 2026 nach einem Warmlauf gemessen. Bei 10, 100 und 500 Dateien war die erste Änderung nach 244, 309 und 145 ms sichtbar. Je zwölf aufeinanderfolgende Aktualisierungen erschienen nach 94, 77 und 73 ms im Endzustand. Die größten gemessenen Abstände des 16-ms-UI-Timers beim Öffnen lagen bei 169, 273 und 129 ms, beim Aktualisieren bei 70, 36 und 38 ms. Einzelmessungen mit synthetischen Patches, keine Vorher-Nachher-Messung im Host.
 
 ### R10 · P2 · Geschlossene Vergleichsfenster bleiben im Controller referenziert
 
