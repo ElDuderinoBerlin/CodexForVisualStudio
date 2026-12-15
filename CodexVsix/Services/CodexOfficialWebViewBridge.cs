@@ -12,6 +12,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CodexVsix.Models;
+using CodexVsix.UI;
 using CodexVsix.ViewModels;
 using Microsoft.Win32;
 using Microsoft.VisualStudio.Shell;
@@ -74,12 +75,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         _routeChanged = routeChanged;
         _diffArtifacts = new CodexDiffArtifactController(
             Path.Combine(Path.GetTempPath(), "CodexVsix", "artifacts"),
-            _solutionContextService.TryUpdateOpenTextDocument,
-            path =>
-            {
-                ThreadHelper.ThrowIfNotOnUIThread();
-                _solutionContextService.OpenFileInVisualStudio(path);
-            });
+            CodexInlineDiffWindow.Open);
         _appServerRequestRelay = new CodexAppServerRequestRelay(Post);
         _appServerRequestForwarder = _appServerRequestRelay.ForwardAsync;
         _historyWindowController = new CodexWebViewHistoryWindowController(PostHistoryWindowStatus);

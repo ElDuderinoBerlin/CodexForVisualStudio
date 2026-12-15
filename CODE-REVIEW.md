@@ -78,9 +78,11 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 
 - [x] ✅ Für Wechsel, Fallback und Wiederherstellung jeweils beobachtbare Zustandsübergänge und Ereignisse prüfen. Die bestehende Strukturprüfung für XAML-Bindings als solche beibehalten.
 - [x] ✅ Die automatisierten Regressionstests aus den Phasen 1 bis 3 zusammen mit der vollständigen Release-Testsuite ausgeführt. 204 Tests bestanden. Das WebView-Skript wurde zusätzlich mit Node.js geprüft.
-- [ ] Das Release-VSIX neu erstellen und die Paketprüfung wiederholen.
+- [x] ✅ Das Release-VSIX 1.3.8 neu erstellt und die Paketprüfung erfolgreich wiederholt.
 - [ ] In einer experimentellen Visual-Studio-Instanz den Abbruch eines laufenden Turns, den Renderer-Fallback, das gleichzeitige Öffnen von Chat und Einstellungen sowie den Gesprächswechsel während einer Komprimierung prüfen.
 
 ## Phase 5 · Ergänzungen für Visual Studio und Codex
 
 - [x] ✅ Modellkatalog ergänzt. Der lokale Codex-App-Server lieferte `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.2-astra` und `gpt-6.1-terra` über `model/list`. Bei einer Live-Abfrage gelten die jeweils gemeldeten Modelle und Reasoning-Optionen. [Codex App Server](https://learn.chatgpt.com/docs/app-server#list-models-modellist)
+- [x] ✅ Unified Diffs pro Datei in den nativen Visual-Studio-Inline-Vergleich leiten. Geprüft sind die Erzeugung der beiden Ansichten, hinzugefügte und gelöschte Dateien sowie Aktualisierungen ohne Fokuswechsel am Controller. Die Ansicht zeigt die im Patch enthaltenen Codeausschnitte.
+- [ ] Den rot-grünen Inline-Vergleich interaktiv im Visual-Studio-Host prüfen.
