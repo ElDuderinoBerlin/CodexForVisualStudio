@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CodexVsix.Services;
@@ -223,6 +224,36 @@ public sealed class CodexGitServiceTests
             CancellationToken.None));
         Assert.Equal("success", commitDiff["type"]?.Value<string>());
         Assert.Contains("working line", commitDiff["unifiedDiff"]?.Value<string>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReviewDiffPreservesRenameAndEdits(bool editAfterRename)
+    {
+        using var directory = CreateRepositoryWithFeatureCommit();
+        var oldPath = Path.Combine(directory.Path, "tracked.txt");
+        File.AppendAllLines(oldPath, Enumerable.Range(1, 24).Select(line => "unchanged content line " + line));
+        RunGit(directory.Path, "add tracked.txt");
+        RunGit(directory.Path, "commit -m baseline");
+        RunGit(directory.Path, "mv tracked.txt renamed.txt");
+        if (editAfterRename)
+        {
+            File.AppendAllText(Path.Combine(directory.Path, "renamed.txt"), "new content\n");
+            RunGit(directory.Path, "add renamed.txt");
+        }
+
+        var service = new CodexGitService();
+        var values = new JObject { ["source"] = "staged" };
+        var summary = await service.HandleWorkerRequestAsync("review-summary", values, directory.Path, CancellationToken.None);
+        var file = Assert.Single(Assert.IsType<JArray>(summary?["files"]));
+        Assert.Equal("tracked.txt", file["previousPath"]?.Value<string>());
+        values["paths"] = new JArray("renamed.txt");
+        var response = await service.HandleWorkerRequestAsync("review-diff", values, directory.Path, CancellationToken.None);
+        var diff = Assert.IsType<string>(response?["diffs"]?["renamed.txt"]?["diff"]?.Value<string>());
+        Assert.Contains("rename from tracked.txt", diff);
+        Assert.Contains("rename to renamed.txt", diff);
+        if (editAfterRename) Assert.Contains("+new content", diff);
     }
 
     private static TemporaryDirectory CreateRepositoryWithFeatureCommit()

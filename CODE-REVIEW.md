@@ -60,8 +60,8 @@ Der Store liest den Benutzerzustand einmal pro Prozess ein und schreibt bei jede
 
 Die Review-Übersicht erkennt Umbenennungen und liefert `previousPath`. Für den Einzeldiff verwendet der Dienst nur den neuen `path`. Damit ist der alte Pfad vor der Rename-Erkennung aus dem Diff ausgeschlossen. In einem temporären Repository lieferte Git für denselben unveränderten Inhalt `R100` in der Übersicht, `new file mode` mit nur dem neuen Pfad und `rename from` sowie `rename to` mit beiden Pfaden. [Pfadauswahl, Zeile 569](CodexVsix/Services/CodexGitService.cs#L569) · [Einzeldiff, Zeile 773](CodexVsix/Services/CodexGitService.cs#L773) · [Rename-Metadaten, Zeile 864](CodexVsix/Services/CodexGitService.cs#L864)
 
-- [ ] Für Einzeldiffs bei Umbenennungen beide Pfade verwenden und das Ergebnis weiterhin dem aktuellen Pfad zuordnen.
-- [ ] Eine reine Umbenennung und eine Umbenennung mit Inhaltsänderung durch die Review-Übersicht und den Einzeldiff testen.
+- [x] ✅ Für Einzeldiffs bei Umbenennungen beide Pfade verwenden und das Ergebnis weiterhin dem aktuellen Pfad zuordnen.
+- [x] ✅ Eine reine Umbenennung und eine Umbenennung mit Inhaltsänderung durch die Review-Übersicht und den Einzeldiff testen.
 
 ### R07 · P2 · Überlappende Dateisuchen können Treffer aus dem vorherigen Arbeitsordner liefern
 

@@ -572,7 +572,7 @@ internal sealed class CodexGitService
         CancellationToken cancellationToken)
     {
         var source = ExtractString(values, "source") ?? "branch";
-        var paths = new HashSet<string>(StringComparer.Ordinal);
+        var paths = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (values["files"] is JArray files)
         {
             foreach (var file in files.OfType<JObject>())
@@ -580,19 +580,40 @@ internal sealed class CodexGitService
                 var path = ExtractString(file, "path");
                 if (path is not null)
                 {
-                    paths.Add(path);
+                    paths[path] = ExtractString(file, "previousPath");
                 }
             }
         }
         foreach (var path in ExtractStringArray(values["paths"]))
         {
-            paths.Add(path);
+            if (!paths.ContainsKey(path)) paths.Add(path, null);
+        }
+
+        if (paths.Values.Any(previousPath => previousPath is null))
+        {
+            var scan = (JObject)values.DeepClone();
+            scan.Remove("paths");
+            var arguments = await BuildDiffArgumentsAsync(cwd, scan, source, cancellationToken).ConfigureAwait(false);
+            if (arguments is not null)
+            {
+                var nameStatus = await RunGitAsync(cwd, new[] { "diff", "--find-renames", "--name-status", "-z" }
+                    .Concat(HideWhitespaceArguments(scan)).Concat(arguments), cancellationToken).ConfigureAwait(false);
+                if (nameStatus.Success)
+                {
+                    foreach (var rename in ParseNameStatus(nameStatus.Stdout).OfType<JObject>())
+                    {
+                        var path = ExtractString(rename, "path");
+                        var previous = ExtractString(rename, "previousPath");
+                        if (path is not null && previous is not null && paths.ContainsKey(path)) paths[path] = previous;
+                    }
+                }
+            }
         }
 
         var diffs = new JObject();
-        foreach (var path in paths)
+        foreach (var entry in paths)
         {
-            diffs[path] = await GetSingleFileDiffAsync(cwd, values, path, cancellationToken).ConfigureAwait(false);
+            diffs[entry.Key] = await GetSingleFileDiffAsync(cwd, values, entry.Key, entry.Value, cancellationToken).ConfigureAwait(false);
         }
         return new JObject { ["source"] = source, ["diffs"] = diffs };
     }
@@ -627,7 +648,7 @@ internal sealed class CodexGitService
             {
                 continue;
             }
-            var diff = await GetSingleFileDiffAsync(cwd, values, path!, cancellationToken).ConfigureAwait(false);
+            var diff = await GetSingleFileDiffAsync(cwd, values, path!, ExtractString(file, "previousPath"), cancellationToken).ConfigureAwait(false);
             if (diff["type"]?.Value<string>() != "success")
             {
                 continue;
@@ -774,10 +795,11 @@ internal sealed class CodexGitService
         string cwd,
         JObject values,
         string path,
+        string? previousPath,
         CancellationToken cancellationToken)
     {
         var scopedValues = (JObject)values.DeepClone();
-        scopedValues["paths"] = new JArray(path);
+        scopedValues["paths"] = string.IsNullOrEmpty(previousPath) ? new JArray(path) : new JArray(previousPath!, path);
         var source = ExtractString(scopedValues, "source") ?? "branch";
         var arguments = await BuildDiffArgumentsAsync(cwd, scopedValues, source, cancellationToken).ConfigureAwait(false);
         if (arguments is null)
