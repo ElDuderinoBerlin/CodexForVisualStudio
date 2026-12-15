@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'WebView-Verlaufstest fehlgeschlagen.' }
 msbuild CodexVsix/CodexVsix.csproj /t:Rebuild /m:1 /nr:false `
   /p:Configuration=Release /p:RestoreLockedMode=true /p:BuildVsixPackage=true
 if ($LASTEXITCODE -ne 0) { throw 'VSIX-Build fehlgeschlagen.' }
-./scripts/Test-VsixPackage.ps1 -VsixPath CodexVsix/CodexVsix.vsix -ExpectedVersion $version -TestGitWorker
+./scripts/Test-VsixPackage.ps1 -VsixPath CodexVsix/CodexVsix.vsix -ExpectedVersion $version -TestGitWorker -TestAppServerWorker
 ```
 
 - [ ] Die erzeugte `CodexVsix/CodexVsix.vsix` in einer regulären Visual-Studio-Instanz installieren. In einem Git-Testprojekt einen Codex-Turn mit Shell-Änderungen auslösen. Gelöschte Zeilen müssen rot und hinzugefügte grün erscheinen. **Keep** muss den aktuellen Dateiinhalt erhalten, **Undo** den vorherigen Inhalt wiederherstellen und **Redo** die angezeigte Änderung erneut anwenden.
