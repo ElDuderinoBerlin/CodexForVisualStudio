@@ -10,7 +10,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
-- **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
+- **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn, including when the app server confirms that **Stop** interrupted it. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
 - **Separate .NET 11 process.** The bundled worker starts and supervises the local Codex App Server, relays JSON-RPC messages and errors over local standard streams, and stops the process tree when the host closes the input stream. A separate invocation of the same worker creates Git snapshots using a temporary index and object store.
 - **Less work for large changes.** The diff viewer loads the selected file on demand and coalesces live updates. Git review search fetches patches for multiple files in a single call. The `@` search retains only the best 30 matches as it scans.
 - **More responsive chat.** Local history loads in batches. Identical WebView settings leave the settings file untouched. The classic image picker prepares attachments in the background and reuses their data if the files remain unchanged before sending.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.14 - 2026-12-16
+
+- Open the native diff after an interrupted Codex turn when a shell command changed tracked or new files in the Git worktree.
+
 ## 1.3.13 - 2026-12-16
 
 - Add the fork's product name, publisher, and copyright attribution to the Windows file properties of the external worker. Retain the original project's copyright notice.

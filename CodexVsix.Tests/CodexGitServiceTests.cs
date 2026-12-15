@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -318,6 +319,58 @@ public sealed class CodexGitServiceTests
         Assert.NotNull(await ApplyAsync(reverse: true));
         Assert.NotNull(await ApplyAsync(reverse: false));
         Assert.Equal(Lines("initial line", "manually changed"), File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData("interrupted", "item/started", true, true)]
+    [InlineData("interrupted", "item/completed", true, true)]
+    [InlineData("interrupted", "item/started", false, false)]
+    [InlineData("interrupted", null, true, false)]
+    [InlineData("completed", "item/completed", true, true)]
+    public async Task ShellTurnDiffShowsWorktreeEditsAfterCompletionOrStop(
+        string status, string? shellEvent, bool edit, bool expectDiff)
+    {
+        using var directory = CreateRepositoryWithFeatureCommit();
+        if (CodexWorkerProcess.CreateStartInfo(directory.Path) is null)
+        {
+            Assert.NotEqual("1", Environment.GetEnvironmentVariable("CODEX_VSIX_REQUIRE_TEST_WORKER"));
+            return;
+        }
+
+        var path = Path.Combine(directory.Path, "tracked.txt");
+        File.WriteAllText(path, "existing local edit\nbefore\n");
+        var displayed = 0;
+        using var diffs = new CodexShellTurnDiffs(new CodexGitService(), (thread, root, patch) =>
+        {
+            displayed++;
+            Assert.Equal("thread", thread);
+            Assert.Equal(directory.Path, root);
+            Assert.Equal("tracked.txt", Assert.Single(patch.Paths));
+            var file = Assert.IsType<CodexDiffArtifactController.FileDiff>(patch.ReadFile("tracked.txt"));
+            Assert.Equal("existing local edit\nbefore\n", file.Before);
+            Assert.Equal("existing local edit\nafter\n", file.After);
+            return Task.CompletedTask;
+        });
+
+        Assert.NotNull(await diffs.BeginAsync("thread", directory.Path, CancellationToken.None));
+        var turn = new JObject { ["id"] = "turn" };
+        var turnEvent = new JObject { ["threadId"] = "thread", ["turn"] = turn };
+        await diffs.ObserveAsync("turn/started", turnEvent);
+        if (shellEvent is not null)
+        {
+            await diffs.ObserveAsync(shellEvent, new JObject
+            {
+                ["threadId"] = "thread",
+                ["turnId"] = "turn",
+                ["item"] = new JObject { ["type"] = "commandExecution" }
+            });
+        }
+
+        if (edit) File.WriteAllText(path, "existing local edit\nafter\n");
+        turn["status"] = status;
+        await diffs.ObserveAsync("turn/completed", turnEvent);
+        await diffs.ObserveAsync("turn/completed", turnEvent);
+        Assert.Equal(expectDiff ? 1 : 0, displayed);
     }
 
     private static TemporaryDirectory CreateRepositoryWithFeatureCommit()

@@ -138,3 +138,8 @@ Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle T
 - [x] ✅ Mit der installierten DLL wurden fünf Diff-/Undo-Tests und elf Tests zu Dateireferenzen und Bildanhängen bestanden.
 - [ ] Rot und Grün sowie Keep und Undo im regulären Visual-Studio-Fenster prüfen. Im Test mit `KeepUndoProbe` wechselten beide Beispieldateien von `before` zu `after`. Der native Inline-Diff öffnete sich dabei nicht. Das Testprotokoll erfasste Befehlsausführungen, aber kein strukturiertes Dateiänderungsereignis. Die Farben und die beiden Aktionen wurden weiterhin nur im experimentellen Profil bestätigt.
 - [x] ✅ VSIX 1.3.10 mit Shell-Diff und Redo im regulären Visual Studio Professional 2026 installiert. Installierte DLL und Self-contained-Git-Worker stimmen per SHA-256 mit dem geprüften Paket überein.
+
+## Phase 7 · Inline-Diff nach Stop
+
+- [x] ✅ Der Shell-Diff verwendet auch den vom App-Server bestätigten Abbruch. Fünf Regressionstests mit dem Self-contained-Git-Worker prüfen gestartete und abgeschlossene Shell-Befehle, unveränderte Dateien, den erfolgreichen Turn und doppelte Abschlussmeldungen. Alle 225 Release-Tests und beide Worker-Paketprüfungen für VSIX 1.3.14 bestanden.
+- [ ] Im regulären Visual Studio einen laufenden Shell-Befehl nach zwei Dateiänderungen stoppen. Automatisch geöffneten Vergleich, rote Löschungen, grüne Ergänzungen sowie Keep, Undo und Redo am gespeicherten Dateistand prüfen.

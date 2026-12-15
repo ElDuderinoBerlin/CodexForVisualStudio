@@ -3,7 +3,7 @@
   <Identifier Id="ElDuderinoBerlin.CodexForVisualStudio">
     <Name>Codex for Visual Studio (Martinsson Fork)</Name>
     <Author>Martin Martinsson</Author>
-    <Version>1.3.13</Version>
+    <Version>1.3.14</Version>
     <Description xml:space="preserve">Martin Martinsson's fork of Rodrigo Jager's Codex Community Connector. It brings the local Codex CLI, a native red-green diff with Keep, Undo and Redo, and a self-contained .NET 11 worker to Visual Studio.</Description>
     <Locale>en-US</Locale>
     <MoreInfo>https://github.com/ElDuderinoBerlin/CodexForVisualStudio</MoreInfo>

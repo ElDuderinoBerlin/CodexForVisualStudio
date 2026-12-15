@@ -70,7 +70,7 @@ internal sealed class CodexShellTurnDiffs : IDisposable
 
     internal async Task ObserveAsync(string method, JToken? parameters)
     {
-        if (method is not ("turn/started" or "item/completed" or "turn/completed")) return;
+        if (method is not ("turn/started" or "item/started" or "item/completed" or "turn/completed")) return;
         if (parameters is not JObject data || data["threadId"]?.Value<string>() is not { Length: > 0 } threadId) return;
         var turnData = data["turn"] as JObject;
         if ((turnData?["id"] ?? data["turnId"])?.Value<string>() is not { Length: > 0 } turnId) return;
@@ -90,13 +90,14 @@ internal sealed class CodexShellTurnDiffs : IDisposable
                 return;
             }
             if (state is null || state.Comparing) return;
-            if (method == "item/completed")
+            if (method is "item/started" or "item/completed")
             {
                 if ((data["item"] as JObject)?["type"]?.Value<string>() is "commandExecution" or "command_execution")
                     state.RanShellCommand = true;
                 return;
             }
-            if (state.Skip || !state.RanShellCommand || turnData?["status"]?.Value<string>() != "completed" || state.Snapshot is null)
+            if (state.Skip || !state.RanShellCommand ||
+                turnData?["status"]?.Value<string>() is not ("completed" or "interrupted") || state.Snapshot is null)
             {
                 Stop(state);
                 return;
