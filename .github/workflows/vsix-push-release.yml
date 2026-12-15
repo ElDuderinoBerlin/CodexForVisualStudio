@@ -1,0 +1,101 @@
+name: Publish VSIX preview on push
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025-vs2026
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Restore locked dependencies
+        run: >-
+          dotnet restore CodexVs2026Extension.sln --locked-mode
+          -p:NuGetAudit=true -p:NuGetAuditMode=all
+          -p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904
+
+      - name: Test solution
+        run: dotnet test CodexVs2026Extension.sln -c Release --no-restore -p:BuildVsixPackage=false
+
+      - name: Test WebView compatibility and history
+        run: |
+          node --test scripts/tests/webview-compatibility.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/Test-WebViewHistoryGuard.cjs
+
+      - name: Build VSIX
+        run: >-
+          msbuild CodexVsix/CodexVsix.csproj /t:Rebuild /m:1 /nr:false
+          /p:Configuration=Release /p:RestoreLockedMode=true /p:BuildVsixPackage=true
+
+      - name: Verify and collect VSIX
+        id: package
+        run: |
+          [xml]$props = Get-Content Directory.Build.props -Raw
+          $version = [string]$props.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VSIX version in Directory.Build.props.' }
+          $vsix = 'CodexVsix/CodexVsix.vsix'
+          ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          Copy-Item -LiteralPath $vsix -Destination "artifacts/Codex-Community-Connector-$version.vsix"
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-vsix
+          path: artifacts/*.vsix
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-vsix
+          path: artifacts
+
+      - name: Attach VSIX to a GitHub pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="vsix-v${VERSION}-${GITHUB_RUN_ID}"
+          asset="Codex-Community-Connector-${VERSION}.vsix"
+          path="artifacts/${asset}"
+          test -f "$path"
+
+          if assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+            if ! grep -Fxq -- "$asset" <<< "$assets"; then
+              gh release upload "$tag" "$path" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            notes=$(printf 'Branch: `%s`\n\nCommit: `%s`\n\nSHA-256: `%s`' \
+              "$GITHUB_REF_NAME" "$GITHUB_SHA" "$(sha256sum "$path" | cut -d ' ' -f1)")
+            gh release create "$tag" "$path" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Codex Community Connector ${VERSION} (${GITHUB_SHA:0:7})" \
+              --prerelease --latest=false --notes "$notes"
+          fi

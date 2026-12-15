@@ -216,6 +216,7 @@ GitHub CI performs locked restore with NuGet auditing, tests, packaging, and VSI
 verification. Tagged releases are signed only when all repository signing secrets
 are configured; otherwise the workflow publishes a verified unsigned package.
 Visual Studio Marketplace publication is intentionally manual.
+See the [publishing checklist](VEROEFFENTLICHUNG.md) for per-push GitHub builds and Marketplace releases.
 
 ## Changelog
 
