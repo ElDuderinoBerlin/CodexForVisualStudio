@@ -1,49 +1,51 @@
-# Codex Community Connector für Visual Studio
+# Codex Community Connector for Visual Studio
 
-Diese VSIX verbindet den lokal installierten Codex CLI mit Visual Studio 2022 und 2026. Chat, Projektkontext und Dateivergleiche sind direkt in der IDE verfügbar. Dieses Repository ist ein eigenständiger Community-Fork des [Originalprojekts](https://github.com/rodrigojager/codex-visual-studio-extension).
+This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 2026. It brings Codex chat, solution context, and file comparisons into the IDE. This community fork is based on the original [Codex Community Connector](https://github.com/rodrigojager/codex-visual-studio-extension) project.
 
-**Author:** [Rodrigo Jager](https://rodrigojager.com/)
+**Original author:** [Rodrigo Jager](https://rodrigojager.com/)
 
-**Copyright © 2026 Rodrigo Jager** · [MIT-Lizenz](LICENSE)
+**Fork improvements:** [Martin Martinsson (ElDuderinoBerlin)](https://github.com/ElDuderinoBerlin)
 
-## Was sich im Fork geändert hat
+**Copyright © 2026 Rodrigo Jager** · [MIT License](LICENSE)
 
-- **Nativer Inline-Diff.** Gelöschte Zeilen erscheinen rot und hinzugefügte grün. Bei Shell-Änderungen in einem Git-Worktree vergleicht der Host den Dateistand vor und nach dem Codex-Turn. **Keep** behält den aktuellen Stand. **Undo** nimmt den gezeigten Patch der gewählten Datei zurück. **Redo** wendet ihn in derselben Ansicht erneut an. Vorhandene lokale Änderungen sind Teil des Ausgangsstands.
-- **Separater .NET-11-Prozess.** Der mitgelieferte Worker startet und überwacht den lokalen Codex App Server, leitet dessen JSON-RPC-Daten und Fehlermeldungen über lokale Standardstreams weiter und beendet bei geschlossenem Host-Eingang den Prozessbaum. Ein eigener Aufruf desselben Workers erstellt die Git-Snapshots mit temporärem Index und Objektspeicher.
-- **Weniger Arbeit bei großen Änderungen.** Der Vergleich lädt den gewählten Dateiausschnitt bei Bedarf und bündelt Live-Aktualisierungen. Die Git-Review-Suche verarbeitet Mehrdateien-Diffs in einem Sammelaufruf. Die `@`-Suche hält beim Scan nur die besten 30 Treffer vor.
-- **Flüssigerer Chat.** Lokaler Verlauf wird gestaffelt geladen. Identische WebView-Einstellungen lösen keine Dateiersetzung aus. Der klassische Bildpicker bereitet Anhänge im Hintergrund vor und verwendet unveränderte Bilddaten beim Versand wieder.
+## Changes
 
-Messergebnisse, Prüfschritte und der Stand des manuellen Tests in der regulären Visual-Studio-Instanz stehen im [Code-Review](CODE-REVIEW.md) und im [Architekturplan](PLAN.md). Die Versionshistorie steht im [Changelog](CHANGELOG.md).
+- **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
+- **Separate .NET 11 process.** The bundled worker starts and supervises the local Codex App Server, relays JSON-RPC messages and errors over local standard streams, and stops the process tree when the host closes the input stream. A separate invocation of the same worker creates Git snapshots using a temporary index and object store.
+- **Less work for large changes.** The diff viewer loads the selected file on demand and coalesces live updates. Git review search fetches patches for multiple files in a single call. The `@` search retains only the best 30 matches as it scans.
+- **More responsive chat.** Local history loads in batches. Identical WebView settings leave the settings file untouched. The classic image picker prepares attachments in the background and reuses their data if the files remain unchanged before sending.
 
-## Architektur
+Performance measurements, verification steps, and the status of manual testing in the regular Visual Studio instance are documented in the [code review](CODE-REVIEW.md) and [architecture plan](PLAN.md). See the [changelog](CHANGELOG.md) for the release history.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    Host["Visual Studio · VSSDK-Host · .NET Framework 4.7.2"]
-    ServerWorker[".NET-11-Worker · App-Server-Betrieb"]
-    Server["Lokaler Codex CLI · app-server"]
-    GitWorker[".NET-11-Worker · Git-Snapshots"]
-    Git["Git-Worktree"]
+    Host["Visual Studio · VSSDK host · .NET Framework 4.7.2"]
+    ServerWorker[".NET 11 worker · App Server supervision"]
+    Server["Local Codex CLI · app-server"]
+    GitWorker[".NET 11 worker · Git snapshots"]
+    Git["Git worktree"]
     Host <-->|JSON-RPC| ServerWorker
-    ServerWorker <-->|Standardstreams| Server
-    Host -->|Vorher-Nachher-Vergleich| GitWorker
+    ServerWorker <-->|Standard streams| Server
+    Host -->|Before-and-after comparison| GitWorker
     GitWorker --> Git
 ```
 
-Der VSSDK-Host verwaltet WebView, Editor-Kontext, native Vergleichsansicht und Bestätigungsdialoge. Der Worker wird self-contained für Windows x64 in die VSIX gepackt. Er bringt seine .NET-11-Runtime mit. Die Versionswahl, Anmeldung und Provider-Konfiguration kommen aus dem lokalen Codex CLI. [Microsoft Learn zum Visual-Studio-Erweiterungsmodell](https://learn.microsoft.com/en-us/visualstudio/extensibility/visualstudio-extensibility/how-it-works/models/extensibility-models?view=visualstudio)
+The VSSDK host manages the WebView, editor context, native diff view, and approval dialogs. The VSIX ships a self-contained worker for Windows x64 with its own .NET 11 runtime. The local Codex CLI controls runtime version, sign-in, and provider configuration. [Microsoft Learn on Visual Studio extensibility models](https://learn.microsoft.com/en-us/visualstudio/extensibility/visualstudio-extensibility/how-it-works/models/extensibility-models?view=visualstudio)
 
-## Installieren und verwenden
+## Installation and usage
 
-1. Visual Studio 2022 oder 2026 für x64 mit Core Editor verwenden. Der klassische Erweiterungshost benötigt .NET Framework 4.7.2 oder neuer.
-2. Codex CLI lokal installieren und mit `codex --version` prüfen. Anschließend `codex login` verwenden oder den gewünschten Provider in der lokalen Codex-Konfiguration einrichten. Für den Shell-Diff muss `git` verfügbar sein.
-3. Die `.vsix` unter [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexForVisualStudio/releases) herunterladen und installieren. Die [Veröffentlichungsanleitung](VEROEFFENTLICHUNG.md) beschreibt auch den direkten Start des VSIX-Installers, falls beim Öffnen eine Konsole erscheint.
-4. In Visual Studio **View → Codex Community Connector** öffnen. Über den Projektmappen-Explorer lässt sich eine Datei als Kontext hinzufügen. Die `@`-Suche fügt Dateireferenzen ein. Bilder können über den Dateipicker oder die Zwischenablage angehängt werden.
+1. Use Visual Studio 2022 or 2026 for x64 with the Core Editor. The classic extension host requires .NET Framework 4.7.2 or newer.
+2. Install the Codex CLI locally and run `codex --version` to confirm it is available. Sign in with `codex login` or configure your provider locally. Shell diffs require `git`.
+3. Download and install the `.vsix` from [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexForVisualStudio/releases). The [publishing guide](VEROEFFENTLICHUNG.md) explains how to launch the VSIX Installer directly if opening the package brings up a console window.
+4. Open **View → Codex Community Connector** in Visual Studio. Add files as context from Solution Explorer, insert file references with `@` search, or attach images using the file picker or clipboard.
 
-Die Erweiterung verwendet die Anmeldung und Provider-Konfiguration des aktuellen Windows-Benutzers. Ihre Einstellungen liegen unter `%LOCALAPPDATA%\CodexVsix`, die Codex-Sitzungen im Codex-Benutzerverzeichnis. Optionale Diagnoseprotokolle sind standardmäßig deaktiviert.
+The extension uses the current Windows user's sign-in and provider configuration. Extension settings are stored under `%LOCALAPPDATA%\CodexVsix`, and sessions are stored in the user's Codex home directory. Optional diagnostic logging is disabled by default.
 
-## Bauen und veröffentlichen
+## Building and publishing
 
-Vorausgesetzt sind Visual Studio MSBuild mit VSSDK, Node.js und das in [global.json](global.json) festgelegte .NET SDK. Die Befehle laufen in einer Visual-Studio-Entwickler-PowerShell im Repository.
+The build requires Visual Studio MSBuild with VSSDK, Node.js, and the .NET SDK specified in [global.json](global.json). Run these commands from the repository root in Developer PowerShell for Visual Studio.
 
 ```powershell
 dotnet restore CodexVs2026Extension.sln --locked-mode
@@ -54,8 +56,8 @@ msbuild CodexVsix/CodexVsix.csproj /t:Rebuild /m:1 /p:Configuration=Release /p:B
 ./scripts/Test-VsixPackage.ps1 -VsixPath CodexVsix/CodexVsix.vsix -TestGitWorker -TestAppServerWorker
 ```
 
-Der [Push-Workflow](.github/workflows/vsix-push-release.yml) baut und prüft die VSIX und hängt sie als Vorabrelease an den jeweiligen Branch-Push. Versionierung, Signierung und Marketplace-Upload sind in der [Veröffentlichungscheckliste](VEROEFFENTLICHUNG.md) beschrieben.
+The [push workflow](.github/workflows/vsix-push-release.yml) builds and verifies the VSIX on each branch push, then attaches it to a GitHub prerelease. The [publishing checklist](VEROEFFENTLICHUNG.md) covers versioning, signing, and uploading to the Visual Studio Marketplace.
 
-## Herkunft und Lizenz
+## License and credits
 
-Der Originalcode stammt von [Rodrigo Jager](https://rodrigojager.com/) und steht unter der [MIT-Lizenz](LICENSE). Die [Mitwirkenden](CONTRIBUTORS.md), die Herkunft der [eingebetteten WebView](CodexVsix/UI/CodexWebview/SOURCE.md) und die [Drittanbieterhinweise](THIRD-PARTY-NOTICES.md) sind separat dokumentiert. Die Lizenz und Hinweise der .NET-Runtime liegen beim Worker in der VSIX.
+The source code is available under the [MIT License](LICENSE). See the [contributors](CONTRIBUTORS.md), the [bundled WebView source notes](CodexVsix/UI/CodexWebview/SOURCE.md), and the [third-party notices](THIRD-PARTY-NOTICES.md) for further credits. The .NET runtime license and notices ship alongside the worker in the VSIX.
