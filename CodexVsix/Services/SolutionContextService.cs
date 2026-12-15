@@ -29,7 +29,16 @@ public sealed class SolutionContextService
     private DateTime _fileIndexCreatedUtc;
     private IReadOnlyList<string> _fileIndex = Array.Empty<string>();
     private Task<IReadOnlyList<string>>? _fileIndexBuildTask;
+    private string? _fileIndexBuildRoot;
+    private readonly Func<string, IReadOnlyList<string>> _buildFileIndex;
     private string? _lastActiveDocumentPath;
+
+    public SolutionContextService() : this(BuildFileIndex) { }
+
+    internal SolutionContextService(Func<string, IReadOnlyList<string>> buildFileIndex)
+    {
+        _buildFileIndex = buildFileIndex;
+    }
 
     public string? TryGetBestWorkspaceDirectory()
     {
@@ -157,6 +166,7 @@ public sealed class SolutionContextService
             _fileIndexCreatedUtc = DateTime.MinValue;
             _fileIndex = Array.Empty<string>();
             _fileIndexBuildTask = null;
+            _fileIndexBuildRoot = null;
         }
     }
 
@@ -421,10 +431,10 @@ public sealed class SolutionContextService
                 return _fileIndex;
             }
 
-            if (_fileIndexBuildTask is null || !string.Equals(_fileIndexRoot, root, StringComparison.OrdinalIgnoreCase))
+            if (_fileIndexBuildTask is null || !string.Equals(_fileIndexBuildRoot, root, StringComparison.OrdinalIgnoreCase))
             {
-                _fileIndexRoot = root;
-                _fileIndexBuildTask = Task.Run(() => BuildFileIndex(root));
+                _fileIndexBuildRoot = root;
+                _fileIndexBuildTask = Task.Run(() => _buildFileIndex(root));
             }
 
             buildTask = _fileIndexBuildTask;
@@ -442,6 +452,7 @@ public sealed class SolutionContextService
                 if (ReferenceEquals(_fileIndexBuildTask, buildTask))
                 {
                     _fileIndexBuildTask = null;
+                    _fileIndexBuildRoot = null;
                 }
             }
 
@@ -451,12 +462,13 @@ public sealed class SolutionContextService
         cancellationToken.ThrowIfCancellationRequested();
         lock (_fileIndexSync)
         {
-            if (ReferenceEquals(_fileIndexBuildTask, buildTask)
-                && string.Equals(_fileIndexRoot, root, StringComparison.OrdinalIgnoreCase))
+            if (ReferenceEquals(_fileIndexBuildTask, buildTask))
             {
+                _fileIndexRoot = root;
                 _fileIndex = result;
                 _fileIndexCreatedUtc = DateTime.UtcNow;
                 _fileIndexBuildTask = null;
+                _fileIndexBuildRoot = null;
             }
         }
 

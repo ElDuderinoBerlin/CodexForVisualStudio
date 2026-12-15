@@ -52,6 +52,26 @@ public sealed class SolutionContextServiceTests
         Assert.DoesNotContain(results, path => path.IndexOf("Ignored", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
+    [Fact]
+    public async Task OverlappingSearchesNeverReuseAnIndexFromAnotherFolder()
+    {
+        using var firstRoot = new TemporaryDirectory();
+        using var secondRoot = new TemporaryDirectory();
+        using var finishSecondBuild = new ManualResetEventSlim();
+        var service = new SolutionContextService(root =>
+        {
+            if (root == firstRoot.Path) return new[] { "first.cs" };
+            if (!finishSecondBuild.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+            return new[] { "second.cs" };
+        });
+        Assert.Equal("first.cs", Assert.Single(await service.FindSolutionFilesAsync(firstRoot.Path, "", CancellationToken.None)));
+        var firstSearch = service.FindSolutionFilesAsync(secondRoot.Path, "", CancellationToken.None);
+        var secondSearch = service.FindSolutionFilesAsync(secondRoot.Path, "", CancellationToken.None);
+        finishSecondBuild.Set();
+        Assert.Equal("second.cs", Assert.Single(await firstSearch));
+        Assert.Equal("second.cs", Assert.Single(await secondSearch));
+    }
+
     private static void WriteFile(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

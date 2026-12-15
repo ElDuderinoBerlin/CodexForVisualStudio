@@ -67,8 +67,8 @@ Die Review-Übersicht erkennt Umbenennungen und liefert `previousPath`. Für den
 
 Wenn ein neuer Index startet, setzt der Dienst `_fileIndexRoot` sofort auf den neuen Ordner. Der bisherige Index und sein Zeitstempel bleiben bis zum Abschluss erhalten. Eine zweite Suche nach dem neuen Ordner kann deshalb den alten Index als frisch zurückerhalten. Das klassische Einstellungsfeld schreibt direkt in `Settings.WorkingDirectory` und umgeht dabei die Invalidierung in `ApplyWorkingDirectory`. Die Dateivorschläge können nach dieser Eingabe Pfade aus dem vorigen Ordner zeigen. [Indexaufbau, Zeile 412](CodexVsix/Services/SolutionContextService.cs#L412) · [Direkte WPF-Bindung, Zeile 1092](CodexVsix/CodexToolWindowControl.xaml#L1092) · [Invalidierung im ViewModel, Zeile 2061](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L2061)
 
-- [ ] Den veröffentlichten Index immer zusammen mit seinem Ordner speichern und den Zielordner eines laufenden Aufbaus separat führen.
-- [ ] Mit zwei temporären Ordnern den ersten Index vorwärmen und zwei parallele Anfragen für den zweiten Ordner prüfen, während dessen Index noch aufgebaut wird.
+- [x] ✅ Den veröffentlichten Index immer zusammen mit seinem Ordner speichern und den Zielordner eines laufenden Aufbaus separat führen.
+- [x] ✅ Mit zwei temporären Ordnern den ersten Index vorwärmen und zwei parallele Anfragen für den zweiten Ordner prüfen, während dessen Index noch aufgebaut wird.
 
 ## Phase 4 · Testlücken schließen und Freigabe prüfen
 
