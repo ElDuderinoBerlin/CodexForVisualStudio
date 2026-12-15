@@ -136,4 +136,4 @@ Die `@`-Suche filtert einen Index von bis zu 100.000 Dateien und sortiert alle T
 
 - [x] ✅ VSIX 1.3.9 im regulären Visual Studio Professional 2026 installiert. Die installierte DLL stimmt per SHA-256 mit dem geprüften Release überein. Das Aktivitätsprotokoll des regulären Profils bestätigt das Laden des Codex-Pakets.
 - [x] ✅ Mit der installierten DLL wurden fünf Diff-/Undo-Tests und elf Tests zu Dateireferenzen und Bildanhängen bestanden.
-- [ ] Keep und Undo im regulären Visual-Studio-Fenster manuell auslösen und an den zwei Beispieldateien prüfen. Die getrennte Lösung `KeepUndoProbe` ist dafür geöffnet. Der bereits bestätigte interaktive Test aus Phase 5 lief im experimentellen Profil.
+- [ ] Rot und Grün sowie Keep und Undo im regulären Visual-Studio-Fenster prüfen. Im Test mit `KeepUndoProbe` wechselten beide Beispieldateien von `before` zu `after`. Der native Inline-Diff öffnete sich dabei nicht. Das Testprotokoll erfasste Befehlsausführungen, aber kein strukturiertes Dateiänderungsereignis. Die Farben und die beiden Aktionen wurden weiterhin nur im experimentellen Profil bestätigt.
