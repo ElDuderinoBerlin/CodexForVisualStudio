@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.19 - 2026-12-16
+
+- Use the Cortex logo for the Extension Manager, Visual Studio commands, and README.
+
 ## 1.3.18 - 2026-12-16
 
 - Add the Synapse logo to the Extension Manager, Visual Studio commands, and README.
