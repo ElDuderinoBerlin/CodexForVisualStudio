@@ -28,7 +28,7 @@ Die folgenden Aufgaben sind offen. P1 steht für einen Fehler im Kernablauf, P2 
 
 Beim Beenden schließt `Dispose` den aktiven Turn ab, setzt den Server zurück und gibt beide Semaphore sofort frei. `ExecuteAsync` und `EnsureServerReadyAsync` geben ihre Semaphore jeweils im `finally` zurück. Läuft eine dieser Fortsetzungen erst nach `Dispose`, kann `Release` eine `ObjectDisposedException` auslösen. Wartende und laufende Vorgänge brauchen einen koordinierten Abbau. [Ausführung und Dispose, Zeile 195](CodexVsix/Services/CodexProcessService.cs#L195) · [Serverinitialisierung, Zeile 912](CodexVsix/Services/CodexProcessService.cs#L912) · [Beenden des ViewModels, Zeile 233](CodexVsix/ViewModels/CodexToolWindowViewModel.cs#L233)
 
-- [ ] Neue Vorgänge beim Beenden ablehnen und aktive sowie wartende Vorgänge kontrolliert abschließen, bevor die Semaphore freigegeben werden.
+- [x] ✅ Neue Vorgänge beim Beenden ablehnen und aktive sowie wartende Vorgänge kontrolliert abschließen, bevor die Semaphore freigegeben werden. Initialisierung und wartende Ausführung sind automatisiert geprüft.
 - [ ] Das Beenden während der Initialisierung, eines laufenden Turns und eines wartenden Aufrufs testen.
 
 ## Phase 2 · WebView-Verhalten und gespeicherter Zustand

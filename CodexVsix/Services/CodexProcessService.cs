@@ -969,6 +969,8 @@ public sealed class CodexProcessService : IDisposable
 
     private async Task EnsureServerReadyAsync(CodexExtensionSettings settings, string workingDirectory, CancellationToken cancellationToken)
     {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        cancellationToken = lifetime.Token;
         await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1009,6 +1011,7 @@ public sealed class CodexProcessService : IDisposable
             try
             {
                 await EnsureExecutableAvailableAsync(settings, userInitiated: false, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 StartServerProcess(settings, workingDirectory);
                 await InitializeServerAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -1211,21 +1214,32 @@ public sealed class CodexProcessService : IDisposable
 
         ApplyEnvironmentVariables(psi, settings.EnvironmentVariables);
 
-        var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        process.Start();
-
-        var serverInput = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false), 1024, true)
-        {
-            AutoFlush = true,
-            NewLine = "\n"
-        };
-
+        Process process;
+        int processId;
         long generation;
         lock (_syncRoot)
         {
+            if (_disposed) throw new ObjectDisposedException(nameof(CodexProcessService));
             generation = ++_serverGeneration;
+            process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            process.Exited += (_, _) => FailPendingOperations(process, generation, GetLocalization().AppServerClosedUnexpectedly);
+            try
+            {
+                process.Start();
+                processId = process.Id;
+            }
+            catch
+            {
+                process.Dispose();
+                throw;
+            }
+
             _serverProcess = process;
-            _serverInput = serverInput;
+            _serverInput = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false), 1024, true)
+            {
+                AutoFlush = true,
+                NewLine = "\n"
+            };
         }
 
         _diagnostics.Write(
@@ -1233,11 +1247,10 @@ public sealed class CodexProcessService : IDisposable
             new JObject
             {
                 ["generation"] = generation,
-                ["processId"] = process.Id,
+                ["processId"] = processId,
                 ["executable"] = Path.GetFileName(executablePath)
             });
 
-        process.Exited += (_, _) => FailPendingOperations(process, generation, GetLocalization().AppServerClosedUnexpectedly);
         _ = Task.Run(() => ReadStdoutLoopAsync(process, generation));
         _ = Task.Run(() => ReadStderrLoopAsync(process, generation));
     }
