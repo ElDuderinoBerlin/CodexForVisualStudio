@@ -79,7 +79,7 @@ Mehrere Tests für Renderer-Wechsel, Docking und Wiederherstellung suchen nach T
 - [x] ✅ Für Wechsel, Fallback und Wiederherstellung jeweils beobachtbare Zustandsübergänge und Ereignisse prüfen. Die bestehende Strukturprüfung für XAML-Bindings als solche beibehalten.
 - [x] ✅ Die automatisierten Regressionstests aus den Phasen 1 bis 3 zusammen mit der vollständigen Release-Testsuite ausgeführt. 204 Tests bestanden. Das WebView-Skript wurde zusätzlich mit Node.js geprüft.
 - [x] ✅ Das Release-VSIX 1.3.8 neu erstellt und die Paketprüfung erfolgreich wiederholt.
-- [ ] In einer experimentellen Visual-Studio-Instanz den Abbruch eines laufenden Turns, den Renderer-Fallback, das gleichzeitige Öffnen von Chat und Einstellungen sowie den Gesprächswechsel während einer Komprimierung prüfen.
+- [x] ✅ Im experimentellen Visual Studio 2026 geprüft. Ein laufender Turn blieb bis zur Abbruchbestätigung des simulierten Servers aktiv. Ein simulierter WebView-Ausfall schaltete beide Fenster auf WPF um. Beim Gesprächswechsel blieb der Komprimierungsstatus im tatsächlichen WebView dem richtigen Gespräch zugeordnet.
 
 ## Phase 5 · Ergänzungen für Visual Studio und Codex
 
