@@ -1,4 +1,4 @@
-# Codex Community Connector veröffentlichen
+# Codex Workbench for Visual Studio veröffentlichen
 
 ## 1. Version und Kompatibilität prüfen
 
@@ -38,8 +38,8 @@ Falls beim Doppelklick auf die `.vsix` ein Konsolenfenster erscheint, `VSIXInsta
 ## 3. VSIX über GitHub bereitstellen
 
 - [ ] Den geprüften Stand committen und nach der vereinbarten Fünferregel pushen. Sobald der [Push-Workflow](.github/workflows/vsix-push-release.yml) im gepushten Branch enthalten ist, baut und prüft GitHub Actions die VSIX bei jedem Branch-Push. Im Repository müssen Actions aktiviert sein und das Workflow-Token muss Releases anlegen dürfen.
-- [ ] Nach erfolgreichem Workflow unter [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexForVisualStudio/releases) den Vorabrelease `vsix-v<VERSION>-<RUN_ID>` öffnen. Unter **Assets** liegt `Codex-Community-Connector-<VERSION>.vsix`. Die Release-Beschreibung enthält Branch, Commit und SHA-256. Der Download ist ein unsignierter Testbuild. [GitHub CLI zum Erstellen eines Releases](https://cli.github.com/manual/gh_release_create)
-- [ ] Für eine stabile Freigabe auf dem getesteten Commit `git tag -a "v$version" -m "Codex Community Connector $version"` ausführen und den Tag mit `git push origin "refs/tags/v$version"` veröffentlichen. Falls GitHub für diesen Tag keinen Release anlegt, unter **Releases → Draft a new release** den vorhandenen Tag auswählen, die Versionshinweise eintragen und die geprüfte VSIX hochladen. Im stabilen Release die VSIX unter **Assets** kontrollieren. [GitHub-Dokumentation zu Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+- [ ] Nach erfolgreichem Workflow unter [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexForVisualStudio/releases) den Vorabrelease `vsix-v<VERSION>-<RUN_ID>` öffnen. Unter **Assets** liegt `Codex-Workbench-for-Visual-Studio-<VERSION>.vsix`. Die Release-Beschreibung enthält Branch, Commit und SHA-256. Der Download ist ein unsignierter Testbuild. [GitHub CLI zum Erstellen eines Releases](https://cli.github.com/manual/gh_release_create)
+- [ ] Für eine stabile Freigabe auf dem getesteten Commit `git tag -a "v$version" -m "Codex Workbench for Visual Studio $version"` ausführen und den Tag mit `git push origin "refs/tags/v$version"` veröffentlichen. Falls GitHub für diesen Tag keinen Release anlegt, unter **Releases → Draft a new release** den vorhandenen Tag auswählen, die Versionshinweise eintragen und die geprüfte VSIX hochladen. Im stabilen Release die VSIX unter **Assets** kontrollieren. [GitHub-Dokumentation zu Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 
 ## 4. Im Visual Studio Marketplace veröffentlichen
 

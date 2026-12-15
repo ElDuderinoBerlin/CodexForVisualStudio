@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.17 - 2026-12-16
+
+- Rename the extension to Codex Workbench for Visual Studio across the IDE, Windows file properties, Marketplace listing, and new GitHub releases. Retain the VSIX identity for upgrades.
+
 ## 1.3.16 - 2026-12-16
 
 - Add a Visual Studio runtime diagnostics view with the app server state, worker PID and versions, CLI path, and startup errors.

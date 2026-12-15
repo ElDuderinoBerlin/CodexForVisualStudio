@@ -21,7 +21,7 @@
         <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
         <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
-          <ButtonText>Codex for Visual Studio (Martinsson Fork)</ButtonText>
+          <ButtonText>Codex Workbench for Visual Studio</ButtonText>
           <CommandName>View.CodexForVisualStudio</CommandName>
           <LocCanonicalName>View.CodexForVisualStudio</LocCanonicalName>
         </Strings>

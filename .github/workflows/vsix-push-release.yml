@@ -63,7 +63,7 @@ jobs:
           $vsix = 'CodexVsix/CodexVsix.vsix'
           ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version -TestGitWorker -TestAppServerWorker
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
-          Copy-Item -LiteralPath $vsix -Destination "artifacts/Codex-Community-Connector-$version.vsix"
+          Copy-Item -LiteralPath $vsix -Destination "artifacts/Codex-Workbench-for-Visual-Studio-$version.vsix"
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
@@ -91,7 +91,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           tag="vsix-v${VERSION}-${GITHUB_RUN_ID}"
-          asset="Codex-Community-Connector-${VERSION}.vsix"
+          asset="Codex-Workbench-for-Visual-Studio-${VERSION}.vsix"
           path="artifacts/${asset}"
           test -f "$path"
 
@@ -103,6 +103,6 @@ jobs:
             notes=$(printf 'Branch: `%s`\n\nCommit: `%s`\n\nSHA-256: `%s`' \
               "$GITHUB_REF_NAME" "$GITHUB_SHA" "$(sha256sum "$path" | cut -d ' ' -f1)")
             gh release create "$tag" "$path" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Codex Community Connector ${VERSION} (${GITHUB_SHA:0:7})" \
+              --target "$GITHUB_SHA" --title "Codex Workbench for Visual Studio ${VERSION} (${GITHUB_SHA:0:7})" \
               --prerelease --latest=false --notes "$notes"
           fi

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Codex tool window for Visual Studio")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Martin Martinsson")]
-[assembly: AssemblyProduct("Codex for Visual Studio (Martinsson Fork)")]
+[assembly: AssemblyProduct("Codex Workbench for Visual Studio")]
 [assembly: AssemblyCopyright("Copyright © 2026 Rodrigo Jager")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]

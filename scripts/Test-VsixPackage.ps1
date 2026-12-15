@@ -128,7 +128,7 @@ try {
     $displayName = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:DisplayName", $namespaceManager)
     $moreInfo = $manifest.SelectSingleNode("/vsix:PackageManifest/vsix:Metadata/vsix:MoreInfo", $namespaceManager)
     if ($identity.Id -cne 'ElDuderinoBerlin.CodexForVisualStudio' -or $identity.Publisher -cne 'Martin Martinsson' -or
-        $displayName.InnerText -cne 'Codex for Visual Studio (Martinsson Fork)' -or
+        $displayName.InnerText -cne 'Codex Workbench for Visual Studio' -or
         $moreInfo.InnerText -cne 'https://github.com/ElDuderinoBerlin/CodexForVisualStudio') {
         throw "The packaged VSIX must use the fork's identity, publisher, display name and project URL."
     }
@@ -149,7 +149,7 @@ try {
 
     $workerVersion = (Get-Item -LiteralPath (Join-Path $extractPath 'git-worker/CodexGitWorker.exe')).VersionInfo
     if ($workerVersion.CompanyName -cne 'Martin Martinsson' -or
-        $workerVersion.ProductName -cne 'Codex for Visual Studio (Martinsson Fork)' -or
+        $workerVersion.ProductName -cne 'Codex Workbench for Visual Studio' -or
         $workerVersion.LegalCopyright -notmatch 'Martin Martinsson.*Rodrigo Jager' -or
         $workerVersion.FileVersion -ne "$manifestVersion.0") {
         throw 'The packaged worker has incorrect product, company, copyright or version metadata.'

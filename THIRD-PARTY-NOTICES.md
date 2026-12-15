@@ -1,6 +1,6 @@
 # Third-party notices
 
-Codex Community Connector includes the following third-party components in its distributed VSIX.
+Codex Workbench for Visual Studio includes the following third-party components in its distributed VSIX.
 
 ## .NET runtime for the Codex worker
 

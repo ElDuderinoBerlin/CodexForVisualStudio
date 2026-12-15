@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Vsix xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Identifier Id="ElDuderinoBerlin.CodexForVisualStudio">
-    <Name>Codex for Visual Studio (Martinsson Fork)</Name>
+    <Name>Codex Workbench for Visual Studio</Name>
     <Author>Martin Martinsson</Author>
-    <Version>1.3.16</Version>
-    <Description xml:space="preserve">Martin Martinsson's fork of Rodrigo Jager's Codex Community Connector. It brings the local Codex CLI, a native red-green diff with Keep, Undo and Redo, and a self-contained .NET 11 worker to Visual Studio.</Description>
+    <Version>1.3.17</Version>
+    <Description xml:space="preserve">Use the local Codex CLI in Visual Studio with docked chat, a native inline diff with Keep, Undo and Redo, and a self-contained .NET 11 worker.</Description>
     <Locale>en-US</Locale>
     <MoreInfo>https://github.com/ElDuderinoBerlin/CodexForVisualStudio</MoreInfo>
     <GettingStartedGuide>https://github.com/ElDuderinoBerlin/CodexForVisualStudio#readme</GettingStartedGuide>
