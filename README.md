@@ -1,5 +1,7 @@
 # Codex Workbench for Visual Studio
 
+![Codex Workbench logo](CodexVsix/Resources/MarketplaceIcon.png)
+
 This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 2026. It brings Codex chat, solution context, and file comparisons into the IDE. This community fork is based on the original [Codex Community Connector](https://github.com/rodrigojager/codex-visual-studio-extension) project.
 
 **Original author:** [Rodrigo Jager](https://rodrigojager.com/)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.18 - 2026-12-16
+
+- Add the Synapse logo to the Extension Manager, Visual Studio commands, and README.
+
 ## 1.3.17 - 2026-12-16
 
 - Rename the extension to Codex Workbench for Visual Studio across the IDE, Windows file properties, Marketplace listing, and new GitHub releases. Retain the VSIX identity for upgrades.
