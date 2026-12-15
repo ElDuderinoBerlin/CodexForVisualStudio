@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -7,25 +8,28 @@ namespace CodexVsix.Services;
 
 internal sealed class CodexWebViewStateStore
 {
-    private readonly object _syncRoot = new();
     private readonly string _stateFile;
-    private JObject? _state;
+    private readonly string _mutexName;
 
-    public CodexWebViewStateStore()
+    public CodexWebViewStateStore() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "CodexVsix", "official-webview-state.json"))
     {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CodexVsix");
-        _stateFile = Path.Combine(directory, "official-webview-state.json");
     }
 
-    public JObject GetSnapshot()
+    internal CodexWebViewStateStore(string stateFile)
     {
-        lock (_syncRoot)
-        {
-            return (JObject)LoadState().DeepClone();
-        }
+        _stateFile = Path.GetFullPath(stateFile);
+        _mutexName = ExtensionSettingsStore.BuildSettingsMutexName(_stateFile);
     }
+
+    public JObject GetSnapshot() => WithLock(() =>
+    {
+        try { return ReadState(); }
+        catch (JsonException) { return new JObject(); }
+        catch (IOException) { return new JObject(); }
+        catch (UnauthorizedAccessException) { return new JObject(); }
+    });
 
     public JToken? Get(string key)
     {
@@ -34,10 +38,7 @@ internal sealed class CodexWebViewStateStore
             return null;
         }
 
-        lock (_syncRoot)
-        {
-            return LoadState()[key]?.DeepClone();
-        }
+        return GetSnapshot()[key];
     }
 
     public void Set(string key, JToken? value)
@@ -47,9 +48,9 @@ internal sealed class CodexWebViewStateStore
             return;
         }
 
-        lock (_syncRoot)
+        WithLock(() =>
         {
-            var state = LoadState();
+            var state = ReadState();
             if (value is null || value.Type == JTokenType.Null || value.Type == JTokenType.Undefined)
             {
                 state.Remove(key);
@@ -60,45 +61,46 @@ internal sealed class CodexWebViewStateStore
             }
 
             SaveState(state);
-        }
+            return true;
+        });
     }
 
-    private JObject LoadState()
+    private T WithLock<T>(Func<T> operation)
     {
-        if (_state is not null)
-        {
-            return _state;
-        }
-
+        using var mutex = new Mutex(false, _mutexName);
         try
         {
-            if (File.Exists(_stateFile))
+            if (!mutex.WaitOne(TimeSpan.FromSeconds(5)))
             {
-                _state = JObject.Parse(File.ReadAllText(_stateFile));
-                return _state;
+                throw new TimeoutException("Timed out waiting for the WebView state file.");
             }
         }
-        catch
-        {
-        }
+        catch (AbandonedMutexException) { }
 
-        _state = new JObject();
-        return _state;
+        try { return operation(); }
+        finally { mutex.ReleaseMutex(); }
     }
+
+    private JObject ReadState() => File.Exists(_stateFile)
+        ? JObject.Parse(File.ReadAllText(_stateFile))
+        : new JObject();
 
     private void SaveState(JObject state)
     {
         var directory = Path.GetDirectoryName(_stateFile)!;
         Directory.CreateDirectory(directory);
-        var temporary = _stateFile + ".tmp";
-        File.WriteAllText(temporary, state.ToString(Formatting.Indented));
-        if (File.Exists(_stateFile))
+        var temporary = _stateFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            File.Replace(temporary, _stateFile, null);
+            File.WriteAllText(temporary, state.ToString(Formatting.Indented));
+            if (File.Exists(_stateFile)) File.Replace(temporary, _stateFile, null);
+            else File.Move(temporary, _stateFile);
         }
-        else
+        finally
         {
-            File.Move(temporary, _stateFile);
+            try { File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 }

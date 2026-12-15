@@ -51,8 +51,8 @@ Der Host sendet die Gesprächs-ID mit jeder Statusmeldung. Das Verlaufsskript sp
 
 Der Store liest den Benutzerzustand einmal pro Prozess ein und schreibt bei jeder Änderung das vollständige zwischengespeicherte JSON zurück. Zwei Instanzen mit demselben Ausgangsstand können dadurch auch Änderungen an unterschiedlichen Schlüsseln überschreiben, etwa angeheftete Gespräche und das bevorzugte Öffnungsziel. Beide Instanzen verwenden zudem denselben temporären Dateinamen. Das prozesslokale `lock` koordiniert diese Schreibvorgänge nicht. [Laden und Schreiben, Zeile 43](CodexVsix/Services/CodexWebViewStateStore.cs#L43) · [Beispiel angeheftete Gespräche, Zeile 523](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L523)
 
-- [ ] Änderungen prozessübergreifend koordinieren. Unter derselben Sperre den aktuellen Stand laden, die jeweilige Änderung anwenden und die Datei atomar ersetzen.
-- [ ] Prüfen, dass unabhängige Änderungen aus zwei Instanzen erhalten bleiben und ein fehlgeschlagener Schreibversuch den zuletzt gültigen Zustand lesbar lässt.
+- [x] ✅ Änderungen prozessübergreifend koordinieren. Unter derselben Sperre den aktuellen Stand laden, die jeweilige Änderung anwenden und die Datei atomar ersetzen.
+- [x] ✅ Prüfen, dass unabhängige Änderungen aus zwei Instanzen erhalten bleiben und ein fehlgeschlagener Schreibversuch den zuletzt gültigen Zustand lesbar lässt. Geprüft mit zwei Store-Instanzen und einer für den Austausch gesperrten Datei.
 
 ## Phase 3 · Git-Review und Dateisuche
 
