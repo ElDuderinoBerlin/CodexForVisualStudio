@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using CodexVsix.Models;
 using CodexVsix.Services;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -7,6 +8,15 @@ namespace CodexVsix.Tests;
 
 public sealed class CodexWebViewAutoCompactionCoordinatorTests
 {
+    [Fact]
+    public void BothHostsUseTheSameCoordinatorForTheSharedProcess()
+    {
+        using var process = new CodexProcessService();
+        var settings = new CodexExtensionSettings();
+        Assert.Same(process.GetOrCreateWebViewAutoCompaction(settings),
+            process.GetOrCreateWebViewAutoCompaction(settings));
+    }
+
     private static JObject Usage(string thread, long tokens) => new JObject
     {
         ["threadId"] = thread,

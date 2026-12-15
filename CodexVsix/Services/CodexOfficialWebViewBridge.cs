@@ -40,7 +40,6 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     private readonly Func<JObject, Task<JObject?>> _appServerRequestForwarder;
     private readonly CodexWebViewPayloadLimiter _payloadLimiter = new();
     private readonly CodexWebViewHistoryWindowController _historyWindowController;
-    private readonly CodexWebViewAutoCompactionCoordinator _autoCompactionCoordinator;
     private readonly Dictionary<string, JToken?> _sharedObjects = new(StringComparer.Ordinal)
     {
         ["host_config"] = new JObject
@@ -84,17 +83,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         _appServerRequestRelay = new CodexAppServerRequestRelay(Post);
         _appServerRequestForwarder = _appServerRequestRelay.ForwardAsync;
         _historyWindowController = new CodexWebViewHistoryWindowController(PostHistoryWindowStatus);
-        _autoCompactionCoordinator = new CodexWebViewAutoCompactionCoordinator(
-            () => _viewModel.Settings.AutoCompactLongConversations,
-            async (threadId, cancellationToken) =>
-            {
-                await _processService.InvokeAppServerRequestAsync(
-                    _viewModel.Settings,
-                    "thread/compact/start",
-                    new JObject { ["threadId"] = threadId },
-                    cancellationToken).ConfigureAwait(false);
-            },
-            LogInformation);
+        _processService.GetOrCreateWebViewAutoCompaction(_viewModel.Settings);
         _processService.MissingExecutableHandler ??= CodexCliInstaller.EnsureInstalledAsync;
         _processService.AppServerNotificationReceived += OnAppServerNotificationReceived;
     }
@@ -1780,7 +1769,6 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
             return;
         }
 
-        _autoCompactionCoordinator.ObserveNotification(method, parameters);
         if (!_payloadLimiter.TryLimitNotification(method, parameters, out var limitedParameters))
         {
             return;
@@ -2257,7 +2245,6 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         _disposed = true;
         DisableInteractiveServerRequests();
         _historyWindowController.Dispose();
-        _autoCompactionCoordinator.Dispose();
         _appServerRequestRelay.Dispose();
         _processService.AppServerNotificationReceived -= OnAppServerNotificationReceived;
     }

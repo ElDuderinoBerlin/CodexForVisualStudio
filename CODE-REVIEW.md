@@ -37,7 +37,7 @@ Beim Beenden schließt `Dispose` den aktiven Turn ab, setzt den Server zurück u
 
 Das Chatfenster und das Einstellungsfenster erstellen eigene WebView-Bridges zum gemeinsam genutzten Prozessdienst. Jede Bridge legt einen eigenen `CodexWebViewAutoCompactionCoordinator` an und liefert ihm dieselben Servermeldungen. Beide Koordinatoren können für denselben Turn jeweils einen `thread/compact/start` senden. Die Sperre und die Wartefrist gelten nur innerhalb des einzelnen Koordinators. [Chatfenster, Zeile 83](CodexVsix/CodexToolWindow.cs#L83) · [Einstellungsfenster, Zeile 95](CodexVsix/CodexSettingsToolWindow.cs#L95) · [Erzeugung und Registrierung, Zeile 86](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L86) · [Benachrichtigung, Zeile 1776](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L1776)
 
-- [ ] Die Entscheidung über automatische Komprimierung am gemeinsamen Prozessdienst oder einem gemeinsam genutzten Koordinator bündeln.
+- [x] ✅ Die Entscheidung über automatische Komprimierung am gemeinsamen Prozessdienst oder einem gemeinsam genutzten Koordinator bündeln. Der Test bestätigt dieselbe Instanz für beide Aufrufe.
 - [ ] Mit gleichzeitig geöffnetem Chat- und Einstellungsfenster prüfen, dass ein Turn höchstens einen automatischen Komprimierungsaufruf auslöst.
 
 ### R04 · P2 · Komprimierungsstatus eines Gesprächs erscheint in einem anderen Gespräch

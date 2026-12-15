@@ -56,6 +56,7 @@ public sealed class CodexProcessService : IDisposable
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private bool _disposed;
+    private CodexWebViewAutoCompactionCoordinator? _autoCompaction;
     private readonly object _syncRoot = new();
     private readonly object _writeLock = new();
     private readonly Dictionary<long, PendingRequest> _pendingRequests = new();
@@ -237,9 +238,23 @@ public sealed class CodexProcessService : IDisposable
         }
 
         _shutdown.Cancel();
+        _autoCompaction?.Dispose();
         RestartServer(clearConfig: true);
         // Waiters are canceled and holders can still release their gates during shutdown.
         // The semaphores' wait handles are never requested.
+    }
+
+    internal CodexWebViewAutoCompactionCoordinator GetOrCreateWebViewAutoCompaction(CodexExtensionSettings settings)
+    {
+        lock (_syncRoot)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(CodexProcessService));
+            return _autoCompaction ??= new CodexWebViewAutoCompactionCoordinator(
+                () => settings.AutoCompactLongConversations,
+                (threadId, token) => InvokeAppServerRequestAsync(settings, "thread/compact/start",
+                    new JObject { ["threadId"] = threadId }, token),
+                message => _diagnostics.Write("appserver.auto-compaction", new JObject { ["message"] = message }));
+        }
     }
 
     public void ResetThread()
@@ -1571,6 +1586,7 @@ public sealed class CodexProcessService : IDisposable
 
         try
         {
+            _autoCompaction?.ObserveNotification(method, parameters);
             AppServerNotificationReceived?.Invoke(method, parameters?.DeepClone());
         }
         catch (Exception ex)
