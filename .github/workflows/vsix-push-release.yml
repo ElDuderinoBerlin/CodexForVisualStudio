@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          global-json-file: global.json
 
       - uses: microsoft/setup-msbuild@v2
         with:
@@ -54,7 +54,7 @@ jobs:
           $version = [string]$props.Project.PropertyGroup.Version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VSIX version in Directory.Build.props.' }
           $vsix = 'CodexVsix/CodexVsix.vsix'
-          ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version
+          ./scripts/Test-VsixPackage.ps1 -VsixPath $vsix -ExpectedVersion $version -TestGitWorker
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
           Copy-Item -LiteralPath $vsix -Destination "artifacts/Codex-Community-Connector-$version.vsix"
           "version=$version" >> $env:GITHUB_OUTPUT

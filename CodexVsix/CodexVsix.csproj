@@ -65,6 +65,18 @@
     </ItemGroup>
   </Target>
 
+  <Target Name="PublishGitWorkerForVsix" BeforeTargets="GetVsixSourceItems">
+    <PropertyGroup>
+      <_GitWorkerOutput>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)git-worker</_GitWorkerOutput>
+    </PropertyGroup>
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\CodexGitWorker\CodexGitWorker.csproj&quot; -c $(Configuration) -o &quot;$(_GitWorkerOutput)&quot; -p:RestoreLockedMode=true" />
+    <ItemGroup>
+      <VSIXSourceItem Include="$(_GitWorkerOutput)\CodexGitWorker.exe">
+        <TargetPath>git-worker\CodexGitWorker.exe</TargetPath>
+      </VSIXSourceItem>
+    </ItemGroup>
+  </Target>
+
   <Target Name="ForceGeneratedVsixManifestVersion"
           AfterTargets="DetokenizeVsixManifestFile"
           Condition="Exists('$(IntermediateVsixManifest)')">

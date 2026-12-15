@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.10 - 2026-12-15
+
+- Open a native inline comparison after a Codex turn changes files through shell commands in a Git working tree. Keep preserves the file, Undo reverses the displayed change against the pre-turn state, and Redo reapplies it from the same view.
+- Ship the Git snapshot worker as a self-contained .NET 11 executable for Windows x64. Visual Studio continues to host the VSSDK extension on .NET Framework.
+
 ## 1.3.9 - 2026-12-15
 
 - Open Codex file changes in the Visual Studio inline editor with a bottom bar to keep changes or undo the displayed patch in an existing local file.

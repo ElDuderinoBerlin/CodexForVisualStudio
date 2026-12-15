@@ -293,7 +293,7 @@ public sealed class CodexGitServiceTests
     [Theory]
     [InlineData("\n")]
     [InlineData("\r\n")]
-    public async Task InlineUndoRevertsOnlyTheDisplayedHunkAndRejectsADivergentChange(string newline)
+    public async Task InlineUndoAndRedoApplyOnlyTheDisplayedHunkAndRejectDivergence(string newline)
     {
         using var directory = CreateRepositoryWithFeatureCommit();
         const string patch = "diff --git a/tracked.txt b/tracked.txt\n--- a/tracked.txt\n+++ b/tracked.txt\n" +
@@ -304,13 +304,19 @@ public sealed class CodexGitServiceTests
         string Lines(params string[] values) => string.Join(newline, values) + newline;
         File.WriteAllText(path, Lines("initial line", "review change", "stable context", "unrelated edit"));
 
-        Assert.NotNull(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(true), CancellationToken.None));
+        Task<string?> ApplyAsync(bool reverse, bool unsaved = false) =>
+            service.ApplyFileReviewAsync(directory.Path, file, reverse, _ => Task.FromResult(unsaved), CancellationToken.None);
+        Assert.NotNull(await ApplyAsync(reverse: true, unsaved: true));
         Assert.Contains("review change", File.ReadAllText(path));
-        Assert.Null(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(false), CancellationToken.None));
+        Assert.Null(await ApplyAsync(reverse: true));
         Assert.Equal(Lines("initial line", "feature line", "stable context", "unrelated edit"), File.ReadAllText(path));
+        Assert.NotNull(await ApplyAsync(reverse: false, unsaved: true));
+        Assert.Null(await ApplyAsync(reverse: false));
+        Assert.Equal(Lines("initial line", "review change", "stable context", "unrelated edit"), File.ReadAllText(path));
 
         File.WriteAllText(path, Lines("initial line", "manually changed"));
-        Assert.NotNull(await service.UndoFileReviewAsync(directory.Path, file, _ => Task.FromResult(false), CancellationToken.None));
+        Assert.NotNull(await ApplyAsync(reverse: true));
+        Assert.NotNull(await ApplyAsync(reverse: false));
         Assert.Equal(Lines("initial line", "manually changed"), File.ReadAllText(path));
     }
 

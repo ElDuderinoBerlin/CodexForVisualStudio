@@ -55,6 +55,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     private readonly Action<JToken>? _broadcastQueryInvalidation;
     private readonly bool _isSettingsSurface;
     private readonly CodexDiffArtifactController _diffArtifacts;
+    private readonly CodexShellTurnDiffs? _shellTurnDiffs;
     private readonly Dictionary<string, (CancellationTokenSource TokenSource, bool Show, string Directory, DateTime Deadline)> _pendingDiffs
         = new(StringComparer.Ordinal);
     private readonly Action<string>? _routeChanged;
@@ -81,9 +82,10 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             return CodexInlineDiffWindow.Open(file, Directory.Exists(directory)
-                ? current => gitService.UndoFileReviewAsync(directory, current, solutionContext.HasUnsavedChangesAsync, CancellationToken.None)
+                ? (current, reverse) => gitService.ApplyFileReviewAsync(directory, current, reverse, solutionContext.HasUnsavedChangesAsync, CancellationToken.None)
                 : null);
         });
+        if (!isSettingsSurface) _shellTurnDiffs = new CodexShellTurnDiffs(_gitService, ShowShellTurnDiffAsync);
         _appServerRequestRelay = new CodexAppServerRequestRelay(Post);
         _appServerRequestForwarder = _appServerRequestRelay.ForwardAsync;
         _historyWindowController = new CodexWebViewHistoryWindowController(PostHistoryWindowStatus);
@@ -353,6 +355,12 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         Post(CodexVisualStudioTheme.Capture().ToMessage());
+    }
+
+    private async Task ShowShellTurnDiffAsync(string threadId, string root, CodexDiffArtifactController.PatchIndex patch)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (!_disposed) _diffArtifacts.Show("shell:" + threadId, patch, root);
     }
 
     public void PostSharedObject(string key, JToken? value)
@@ -1084,8 +1092,15 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
             _viewModel.Settings.DefaultModel,
             _viewModel.Settings.ReasoningEffort);
         await _historyWindowController.WaitForCapacityAsync(method, enrichedParameters, cancellationToken).ConfigureAwait(false);
+        CodexShellTurnDiffs.Turn? shellTurn = null;
         try
         {
+            if (method == "turn/start" && _shellTurnDiffs is not null && enrichedParameters is JObject turn
+                && turn["threadId"]?.Value<string>() is { Length: > 0 } threadId
+                && turn["cwd"]?.Value<string>() is { Length: > 0 } cwd)
+            {
+                shellTurn = await _shellTurnDiffs.BeginAsync(threadId, cwd, cancellationToken).ConfigureAwait(false);
+            }
             var result = await _processService.InvokeAppServerRequestAsync(
                 _viewModel.Settings,
                 method,
@@ -1097,6 +1112,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         }
         catch
         {
+            _shellTurnDiffs?.Stop(shellTurn);
             _historyWindowController.ObserveFailure(method, enrichedParameters);
             throw;
         }
@@ -1809,6 +1825,8 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
             return;
         }
 
+        _shellTurnDiffs?.ObserveAsync(method, parameters).FileAndForget("CodexVsix/ShellTurnDiff");
+
         if (!_payloadLimiter.TryLimitNotification(method, parameters, out var limitedParameters))
         {
             return;
@@ -2284,6 +2302,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
 
         _disposed = true;
         DisableInteractiveServerRequests();
+        _shellTurnDiffs?.Dispose();
         _diffArtifacts.Dispose();
         _historyWindowController.Dispose();
         _appServerRequestRelay.Dispose();

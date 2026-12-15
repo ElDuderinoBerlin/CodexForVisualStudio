@@ -9,7 +9,7 @@
 
 ## 2. Bauen und prüfen
 
-In einer Visual-Studio-Entwickler-PowerShell im Repository ausführen. Für die Verpackung das vollständige Visual Studio `MSBuild.exe` verwenden. `$version` wird aus dem Quellstand gelesen.
+In einer Visual-Studio-Entwickler-PowerShell im Repository ausführen. Für die Verpackung das vollständige Visual Studio `MSBuild.exe` und das in [global.json](global.json) festgelegte .NET-11-SDK verwenden. Der Git-Hilfsprozess wird als Self-contained-Paket für Windows x64 in die VSIX gepackt. `$version` wird aus dem Quellstand gelesen.
 
 ```powershell
 [xml]$props = Get-Content Directory.Build.props -Raw
@@ -27,10 +27,10 @@ if ($LASTEXITCODE -ne 0) { throw 'WebView-Verlaufstest fehlgeschlagen.' }
 msbuild CodexVsix/CodexVsix.csproj /t:Rebuild /m:1 /nr:false `
   /p:Configuration=Release /p:RestoreLockedMode=true /p:BuildVsixPackage=true
 if ($LASTEXITCODE -ne 0) { throw 'VSIX-Build fehlgeschlagen.' }
-./scripts/Test-VsixPackage.ps1 -VsixPath CodexVsix/CodexVsix.vsix -ExpectedVersion $version
+./scripts/Test-VsixPackage.ps1 -VsixPath CodexVsix/CodexVsix.vsix -ExpectedVersion $version -TestGitWorker
 ```
 
-- [ ] Die erzeugte `CodexVsix/CodexVsix.vsix` in einer regulären Visual-Studio-Instanz installieren. In einem Testprojekt das Laden der Erweiterung, einen Chat-Aufruf und den Inline-Diff prüfen. Gelöschte Zeilen müssen rot und hinzugefügte grün erscheinen. **Keep** muss die Änderung erhalten. **Undo** muss den vorherigen Dateiinhalt wiederherstellen.
+- [ ] Die erzeugte `CodexVsix/CodexVsix.vsix` in einer regulären Visual-Studio-Instanz installieren. In einem Git-Testprojekt einen Codex-Turn mit Shell-Änderungen auslösen. Gelöschte Zeilen müssen rot und hinzugefügte grün erscheinen. **Keep** muss den aktuellen Dateiinhalt erhalten, **Undo** den vorherigen Inhalt wiederherstellen und **Redo** die angezeigte Änderung erneut anwenden.
 - [ ] Die für das Release vorgesehenen Visual-Studio-Versionen prüfen. Das Paket ist für x64 ausgelegt. Der aktuelle Stand und die Ergebnisse der regulären Installation stehen im [Code-Review](CODE-REVIEW.md#prüfung-der-regulären-visual-studio-installation).
 
 ## 3. VSIX über GitHub bereitstellen

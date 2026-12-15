@@ -1220,8 +1220,9 @@ internal sealed class CodexGitService
         JObject values,
         string cwd,
         CancellationToken cancellationToken,
-        string? reversePath = null,
-        bool reverseFileUsesCrlf = false)
+        string? reviewPath = null,
+        bool reviewFileUsesCrlf = false,
+        bool reverse = false)
     {
         var patch = ExtractString(values, "patch", "unifiedDiff", "diff", "content");
         if (string.IsNullOrWhiteSpace(patch) && values["patches"] is JArray patches)
@@ -1255,11 +1256,15 @@ internal sealed class CodexGitService
         File.WriteAllText(patchPath, patch!, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         try
         {
-            var arguments = reversePath is null ? new[] { "apply" } : new[]
+            var arguments = new List<string>();
+            if (reviewPath is not null)
             {
-                "-c", reverseFileUsesCrlf ? "core.autocrlf=true" : "core.autocrlf=false",
-                "apply", "--reverse", "--include=" + reversePath
-            };
+                arguments.Add("-c");
+                arguments.Add(reviewFileUsesCrlf ? "core.autocrlf=true" : "core.autocrlf=false");
+            }
+            arguments.Add("apply");
+            if (reverse) arguments.Add("--reverse");
+            if (reviewPath is not null) arguments.Add("--include=" + reviewPath);
             var check = await RunGitAsync(
                 root,
                 arguments.Concat(new[] { "--check", patchPath }),
@@ -1289,10 +1294,10 @@ internal sealed class CodexGitService
         }
     }
 
-    internal async Task<string?> UndoFileReviewAsync(string directory, CodexDiffArtifactController.FileDiff file,
-        Func<string, Task<bool>> hasUnsavedChanges, CancellationToken cancellationToken)
+    internal async Task<string?> ApplyFileReviewAsync(string directory, CodexDiffArtifactController.FileDiff file,
+        bool reverse, Func<string, Task<bool>> hasUnsavedChanges, CancellationToken cancellationToken)
     {
-        if (file.Patch is null || !Directory.Exists(directory)) return "This change cannot be undone from this comparison.";
+        if (file.Patch is null || !Directory.Exists(directory)) return "This change cannot be applied from this comparison.";
         var root = await ResolveGitRootAsync(directory, cancellationToken).ConfigureAwait(false) ?? directory;
         var path = Path.Combine(root, file.Path.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(path)) return "The file is no longer available.";
@@ -1301,14 +1306,14 @@ internal sealed class CodexGitService
             item = Path.GetDirectoryName(item))
         {
             if ((File.GetAttributes(item) & FileAttributes.ReparsePoint) != 0)
-                return "Undo is unavailable for linked files.";
+                return "Patch actions are unavailable for linked files.";
         }
 
-        if (await hasUnsavedChanges(path).ConfigureAwait(false)) return "Save the file before undoing the changes.";
+        if (await hasUnsavedChanges(path).ConfigureAwait(false)) return "Save the file before applying a patch action.";
         var result = await ApplyPatchAsync(new JObject { ["patch"] = file.Patch }, root, cancellationToken,
-            reversePath: file.Path, reverseFileUsesCrlf: FirstLineUsesCrlf(path)).ConfigureAwait(false);
+            reviewPath: file.Path, reviewFileUsesCrlf: FirstLineUsesCrlf(path), reverse: reverse).ConfigureAwait(false);
         if (result["success"]?.Value<bool>() == true) return null;
-        return "The displayed changes could not be undone. The file may have changed since this comparison opened.";
+        return "The displayed patch could not be applied. The file may have changed since this comparison opened.";
     }
 
     private static bool FirstLineUsesCrlf(string path)
@@ -1517,7 +1522,7 @@ internal sealed class CodexGitService
         }
     }
 
-    private async Task<string?> ResolveGitRootAsync(string directory, CancellationToken cancellationToken)
+    internal async Task<string?> ResolveGitRootAsync(string directory, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {

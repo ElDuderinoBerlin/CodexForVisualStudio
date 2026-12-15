@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -32,11 +33,14 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private bool _updatingPicker;
     private bool _closed;
     private IWpfDifferenceViewer? _viewer;
+    private Button? _keepButton;
     private Button? _undoButton;
+    private Button? _redoButton;
     private TextBlock? _status;
     private CodexDiffArtifactController.FileDiff? _file;
-    private bool _canUndoInWorkspace;
-    private bool _undoPending;
+    private bool _canApplyInWorkspace;
+    private bool _actionPending;
+    private readonly Dictionary<string, string> _undonePatches = new(StringComparer.Ordinal);
     private event Action? Closed;
 
     event Action? ICodexDiffWindow.Closed { add => Closed += value; remove => Closed -= value; }
@@ -48,7 +52,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     }
 
     internal static ICodexDiffWindow? Open(CodexDiffArtifactController.PatchIndex patch,
-        Func<CodexDiffArtifactController.FileDiff, Task<string?>>? undoAsync)
+        Func<CodexDiffArtifactController.FileDiff, bool, Task<string?>>? applyAsync)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var components = Microsoft.VisualStudio.Shell.Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel;
@@ -58,22 +62,24 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         if (pane?.Frame is not IVsWindowFrame frame) return null;
 
         ErrorHandler.ThrowOnFailure(frame.SetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, VSFRAMEMODE.VSFM_MdiChild));
-        pane.InitializeDiff(components, patch, undoAsync);
+        pane.InitializeDiff(components, patch, applyAsync);
         return pane;
     }
 
     private void InitializeDiff(IComponentModel components, CodexDiffArtifactController.PatchIndex patch,
-        Func<CodexDiffArtifactController.FileDiff, Task<string?>>? undoAsync)
+        Func<CodexDiffArtifactController.FileDiff, bool, Task<string?>>? applyAsync)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         _components = components;
-        var keep = CreateButton("Keep", "Keep these changes and close this comparison");
-        keep.Click += (_, _) => CloseComparison();
+        _keepButton = CreateButton("Keep", "Keep the current file contents and close this comparison");
+        _keepButton.Click += (_, _) => CloseComparison();
         _undoButton = CreateButton("Undo", "Undo the displayed changes in this file");
-        _canUndoInWorkspace = undoAsync is not null;
-        if (undoAsync is not null)
+        _redoButton = CreateButton("Redo", "Reapply the displayed changes in this file");
+        _canApplyInWorkspace = applyAsync is not null;
+        if (applyAsync is not null)
         {
-            _undoButton.Click += (_, _) => UndoAsync(undoAsync).FileAndForget("CodexVsix/UndoInlineDiff");
+            _undoButton.Click += (_, _) => ApplyAsync(applyAsync, reverse: true).FileAndForget("CodexVsix/UndoInlineDiff");
+            _redoButton.Click += (_, _) => ApplyAsync(applyAsync, reverse: false).FileAndForget("CodexVsix/RedoInlineDiff");
         }
         _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0), TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
@@ -85,8 +91,9 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
 
         var bar = new DockPanel { LastChildFill = true, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12, 6, 12, 6) };
         bar.Children.Add(_filePicker);
-        bar.Children.Add(keep);
+        bar.Children.Add(_keepButton);
         bar.Children.Add(_undoButton);
+        bar.Children.Add(_redoButton);
         bar.Children.Add(_status);
         DockPanel.SetDock(bar, Dock.Bottom);
         _layout.Children.Add(bar);
@@ -119,19 +126,23 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         return button;
     }
 
-    private async Task UndoAsync(Func<CodexDiffArtifactController.FileDiff, Task<string?>> undo)
+    private async Task ApplyAsync(Func<CodexDiffArtifactController.FileDiff, bool, Task<string?>> apply, bool reverse)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        if (_file is not { CanUndo: true } file || _undoPending || _undoButton is null || _status is null) return;
-        _undoPending = true;
-        _undoButton.IsEnabled = false;
+        if (_closed || _actionPending || _file is not { CanUndo: true } file || reverse == IsUndone(file)) return;
+        _actionPending = true;
+        UpdateActionButtons(null);
         _filePicker.IsEnabled = false;
         try
         {
-            var error = await undo(file);
+            var error = await apply(file, reverse);
             if (_closed) return;
-            if (error is null) CloseComparison();
-            else if (_status is not null) _status.Text = error;
+            if (error is null)
+            {
+                if (reverse) _undonePatches[file.Path] = file.Patch!;
+                else _undonePatches.Remove(file.Path);
+            }
+            if (_status is not null) _status.Text = error ?? (reverse ? "Changes undone." : "Changes reapplied.");
         }
         catch (Exception ex)
         {
@@ -139,14 +150,27 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         }
         finally
         {
-            _undoPending = false;
+            _actionPending = false;
             _filePicker.IsEnabled = true;
-            if (_undoButton is not null) _undoButton.IsEnabled = _canUndoInWorkspace && _file?.CanUndo == true;
+            UpdateActionButtons(_file);
             if (!_closed && !ReferenceEquals(_patch, _displayedPatch))
             {
-                RenderSelectedAsync().FileAndForget("CodexVsix/RenderDiffAfterUndo");
+                RenderSelectedAsync().FileAndForget("CodexVsix/RenderDiffAfterPatchAction");
             }
         }
+    }
+
+    private bool IsUndone(CodexDiffArtifactController.FileDiff file) =>
+        _undonePatches.TryGetValue(file.Path, out var patch) && string.Equals(patch, file.Patch, StringComparison.Ordinal);
+
+    private void UpdateActionButtons(CodexDiffArtifactController.FileDiff? file)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var supported = _canApplyInWorkspace && !_actionPending && file?.CanUndo == true;
+        var undone = supported && IsUndone(file!);
+        if (_keepButton is not null) _keepButton.IsEnabled = !_actionPending;
+        if (_undoButton is not null) _undoButton.IsEnabled = supported && !undone;
+        if (_redoButton is not null) _redoButton.IsEnabled = undone;
     }
 
     bool ICodexDiffWindow.IsOpen => !_closed;
@@ -163,6 +187,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         var selected = _filePicker.SelectedItem as string;
         if (_patch is null || !_patch.Paths.SequenceEqual(patch.Paths, StringComparer.Ordinal))
         {
+            foreach (var removed in _undonePatches.Keys.Except(patch.Paths, StringComparer.Ordinal).ToArray()) _undonePatches.Remove(removed);
             _updatingPicker = true;
             try
             {
@@ -179,7 +204,7 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
     private async Task RenderSelectedAsync()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        if (_closed || _undoPending || _patch is null) return;
+        if (_closed || _actionPending || _patch is null) return;
         var patch = _patch;
         var path = _filePicker.SelectedItem as string;
         _pendingRender?.Cancel();
@@ -187,20 +212,20 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
         {
             ReleaseViewer();
             _file = null;
-            if (_undoButton is not null) _undoButton.IsEnabled = false;
+            UpdateActionButtons(null);
             return;
         }
 
         if (_file?.Path == path && patch.HasSameFile(_displayedPatch, path))
         {
             _displayedPatch = patch;
-            if (_undoButton is not null) _undoButton.IsEnabled = _canUndoInWorkspace && _file.CanUndo;
+            UpdateActionButtons(_file);
             return;
         }
 
         using var source = new CancellationTokenSource();
         _pendingRender = source;
-        if (_undoButton is not null) _undoButton.IsEnabled = false;
+        UpdateActionButtons(null);
         try
         {
             var file = await Task.Run(() => patch.ReadFile(path, source.Token), source.Token).ConfigureAwait(false);
@@ -219,8 +244,9 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
             }
             _file = file;
             _displayedPatch = patch;
-            if (_undoButton is not null) _undoButton.IsEnabled = _canUndoInWorkspace && file.CanUndo;
-            if (_status is not null) _status.Text = string.Empty;
+            if (!IsUndone(file)) _undonePatches.Remove(file.Path);
+            UpdateActionButtons(file);
+            if (_status is not null) _status.Text = IsUndone(file) ? "Changes undone." : string.Empty;
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
@@ -262,7 +288,10 @@ public sealed class CodexInlineDiffWindow : ToolWindowPane, ICodexDiffWindow
             _layout.Children.Clear();
             _filePicker.ItemsSource = null;
             _components = null;
+            _keepButton = null;
             _undoButton = null;
+            _redoButton = null;
+            _undonePatches.Clear();
             _status = null;
             _file = null;
             _patch = null;

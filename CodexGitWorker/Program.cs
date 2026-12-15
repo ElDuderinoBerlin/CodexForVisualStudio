@@ -1,0 +1,27 @@
+using System.Text;
+using System.Text.Json;
+using CodexGitWorker;
+
+Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+try
+{
+    using var workspace = new WorktreeDiff(Directory.GetCurrentDirectory());
+    using (var captureBudget = new CancellationTokenSource(TimeSpan.FromSeconds(4)))
+    {
+        if (!await workspace.CaptureAsync(captureBudget.Token)) return 0;
+    }
+
+    Console.WriteLine("ready");
+    if (await Console.In.ReadLineAsync() != "compare") return 0;
+
+    using var compareBudget = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+    var patch = await workspace.CompareAsync(compareBudget.Token);
+    Console.WriteLine(JsonSerializer.Serialize(patch));
+    return 0;
+}
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
+    or System.ComponentModel.Win32Exception)
+{
+    return 1;
+}

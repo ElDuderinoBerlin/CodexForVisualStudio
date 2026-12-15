@@ -175,7 +175,7 @@ the files before sharing them publicly.
 
 ## Build and Test
 
-Release packaging requires full Visual Studio MSBuild.
+Release packaging requires full Visual Studio MSBuild and the .NET SDK declared in [global.json](global.json). The VSIX includes a self-contained Windows x64 Git worker. See the [architecture and verification plan](PLAN.md).
 
 ```powershell
 $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -204,7 +204,8 @@ dotnet test CodexVs2026Extension.sln -c Release --no-restore
 
 .\scripts\Test-VsixPackage.ps1 `
   -VsixPath CodexVsix\CodexVsix.vsix `
-  -ExpectedVersion $version
+  -ExpectedVersion $version `
+  -TestGitWorker
 ```
 
 `dotnet build` can compile the projects, but the final VSIX should be produced

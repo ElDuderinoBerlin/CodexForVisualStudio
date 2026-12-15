@@ -5,7 +5,9 @@ param(
 
     [string]$ExpectedVersion,
 
-    [switch]$RequireSignature
+    [switch]$RequireSignature,
+
+    [switch]$TestGitWorker
 )
 
 Set-StrictMode -Version Latest
@@ -37,6 +39,7 @@ try {
         "[Content_Types].xml",
         "extension.vsixmanifest",
         "CodexVsix.dll",
+        "git-worker/CodexGitWorker.exe",
         "CodexVsix.pkgdef",
         "Menus.ctmenu",
         "Newtonsoft.Json.dll",
@@ -164,6 +167,10 @@ try {
     }
 
     $packageHash = (Get-FileHash -LiteralPath $resolvedVsix -Algorithm SHA256).Hash
+    if ($TestGitWorker) {
+        & (Join-Path $PSScriptRoot 'Test-GitWorker.ps1') -WorkerPath (Join-Path $extractPath 'git-worker/CodexGitWorker.exe')
+    }
+
     Write-Output "VSIX=$resolvedVsix"
     Write-Output "VERSION=$manifestVersion"
     Write-Output "ASSEMBLY_VERSION=$assemblyVersion"
