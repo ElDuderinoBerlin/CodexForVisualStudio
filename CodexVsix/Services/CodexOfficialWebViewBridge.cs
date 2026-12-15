@@ -163,12 +163,12 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 Post(new JObject
                 {
                     ["type"] = "persisted-atom-sync",
-                    ["state"] = _stateStore.GetSnapshot()
+                    ["state"] = await _stateStore.GetSnapshotAsync().ConfigureAwait(false)
                 });
                 return;
 
             case "persisted-atom-update":
-                HandlePersistedAtomUpdate(message);
+                await HandlePersistedAtomUpdateAsync(message).ConfigureAwait(false);
                 return;
 
             case "shared-object-subscribe":
@@ -525,41 +525,41 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 return new JObject { ["ok"] = true };
 
             case "get-configuration":
-                return GetConfiguration(values);
+                return await GetConfigurationAsync(values).ConfigureAwait(false);
 
             case "set-configuration":
-                SetConfiguration(values);
+                await SetConfigurationAsync(values).ConfigureAwait(false);
                 return new JObject { ["ok"] = true };
 
             case "get-settings":
-                return new JObject { ["values"] = BuildSettingsValues() };
+                return new JObject { ["values"] = await BuildSettingsValuesAsync().ConfigureAwait(false) };
 
             case "get-setting":
-                return new JObject { ["value"] = ReadSetting(ExtractKey(values)) };
+                return new JObject { ["value"] = await ReadSettingAsync(ExtractKey(values)).ConfigureAwait(false) };
 
             case "set-setting":
-                WriteSetting(ExtractKey(values), values["value"]);
+                await WriteSettingAsync(ExtractKey(values), values["value"]).ConfigureAwait(false);
                 return new JObject { ["ok"] = true };
 
             case "get-global-state": {
                 var key = ExtractKey(values);
                 return string.IsNullOrWhiteSpace(key)
-                    ? _stateStore.GetSnapshot()
-                    : new JObject { ["value"] = _stateStore.Get(key!) };
+                    ? await _stateStore.GetSnapshotAsync().ConfigureAwait(false)
+                    : new JObject { ["value"] = await _stateStore.GetAsync(key!).ConfigureAwait(false) };
             }
 
             case "set-global-state":
-                _stateStore.Set(ExtractKey(values) ?? string.Empty, values["value"]);
+                await _stateStore.SetAsync(ExtractKey(values) ?? string.Empty, values["value"]).ConfigureAwait(false);
                 return new JObject { ["ok"] = true };
 
             case "list-pinned-threads":
                 return new JObject
                 {
-                    ["threadIds"] = _stateStore.Get("pinnedThreadIds") as JArray ?? new JArray()
+                    ["threadIds"] = await _stateStore.GetAsync("pinnedThreadIds").ConfigureAwait(false) as JArray ?? new JArray()
                 };
 
             case "set-pinned-threads-order":
-                _stateStore.Set("pinnedThreadIds", values["threadIds"] as JArray ?? new JArray());
+                await _stateStore.SetAsync("pinnedThreadIds", values["threadIds"] as JArray ?? new JArray()).ConfigureAwait(false);
                 return new JObject
                 {
                     ["threadIds"] = values["threadIds"]?.DeepClone() ?? new JArray()
@@ -761,7 +761,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 return new JObject { ["instructions"] = string.Empty };
 
             case "open-in-targets": {
-                var preferredTarget = _stateStore.Get("preferredOpenTarget")?.Value<string>() ?? "editor";
+                var preferredTarget = (await _stateStore.GetAsync("preferredOpenTarget").ConfigureAwait(false))?.Value<string>() ?? "editor";
                 var targets = new JArray(
                     new JObject
                     {
@@ -806,7 +806,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                     ?? values["id"]?.Value<string>();
                 if (!string.IsNullOrWhiteSpace(target))
                 {
-                    _stateStore.Set("preferredOpenTarget", target);
+                    await _stateStore.SetAsync("preferredOpenTarget", target).ConfigureAwait(false);
                 }
                 return new JObject
                 {
@@ -1172,29 +1172,26 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         }
     }
 
-    private JObject GetConfiguration(JObject values)
+    private async Task<JObject> GetConfigurationAsync(JObject values)
     {
         var key = ExtractKey(values);
         if (!string.IsNullOrWhiteSpace(key))
         {
-            return new JObject { ["value"] = ReadSetting(key) };
+            return new JObject { ["value"] = await ReadSettingAsync(key).ConfigureAwait(false) };
         }
 
-        var settings = BuildSettingsValues();
+        var settings = await BuildSettingsValuesAsync().ConfigureAwait(false);
         return new JObject { ["config"] = settings, ["values"] = settings.DeepClone() };
     }
 
-    private void SetConfiguration(JObject values)
+    private Task SetConfigurationAsync(JObject values)
     {
-        foreach (var property in values.Properties())
-        {
-            WriteSetting(property.Name, property.Value);
-        }
+        return Task.WhenAll(values.Properties().Select(property => WriteSettingAsync(property.Name, property.Value)));
     }
 
-    private JObject BuildSettingsValues()
+    private async Task<JObject> BuildSettingsValuesAsync()
     {
-        return BuildSettingsValues(_viewModel.Settings, _stateStore.GetSnapshot());
+        return BuildSettingsValues(_viewModel.Settings, await _stateStore.GetSnapshotAsync().ConfigureAwait(false));
     }
 
     internal static JObject BuildSettingsValues(CodexExtensionSettings settings, JObject persistedState)
@@ -1257,7 +1254,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
             : normalized;
     }
 
-    private JToken? ReadSetting(string? key)
+    private async Task<JToken?> ReadSettingAsync(string? key)
     {
         var normalizedKey = NormalizeSettingKey(key);
         if (normalizedKey.Length == 0)
@@ -1279,19 +1276,19 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 ? null
                 : _viewModel.Settings.LanguageOverride,
             "runCodexInWindowsSubsystemForLinux" => false,
-            _ => ReadPersistedSetting(key!, normalizedKey)
+            _ => await ReadPersistedSettingAsync(key!, normalizedKey).ConfigureAwait(false)
         };
     }
 
-    private JToken? ReadPersistedSetting(string requestedKey, string normalizedKey)
+    private async Task<JToken?> ReadPersistedSettingAsync(string requestedKey, string normalizedKey)
     {
-        var value = _stateStore.Get(PersistedSettingPrefix + normalizedKey);
-        return value ?? (string.Equals(requestedKey, normalizedKey, StringComparison.Ordinal)
+        var snapshot = await _stateStore.GetSnapshotAsync().ConfigureAwait(false);
+        return snapshot[PersistedSettingPrefix + normalizedKey] ?? (string.Equals(requestedKey, normalizedKey, StringComparison.Ordinal)
             ? null
-            : _stateStore.Get(PersistedSettingPrefix + requestedKey));
+            : snapshot[PersistedSettingPrefix + requestedKey]);
     }
 
-    private void WriteSetting(string? key, JToken? value)
+    private async Task WriteSettingAsync(string? key, JToken? value)
     {
         var normalizedKey = NormalizeSettingKey(key);
         if (normalizedKey.Length == 0)
@@ -1341,24 +1338,24 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 _viewModel.SelectedLanguageTag = value?.Value<string>() ?? string.Empty;
                 break;
             default:
-                _stateStore.Set(PersistedSettingPrefix + normalizedKey, value);
-                if (!string.Equals(key, normalizedKey, StringComparison.Ordinal))
-                {
-                    _stateStore.Set(PersistedSettingPrefix + key, null);
-                }
-
+                var write = _stateStore.SetAsync(PersistedSettingPrefix + normalizedKey, value);
+                var clearAlias = string.Equals(key, normalizedKey, StringComparison.Ordinal)
+                    ? Task.CompletedTask : _stateStore.SetAsync(PersistedSettingPrefix + key, null);
+                await Task.WhenAll(write, clearAlias).ConfigureAwait(false);
                 return;
         }
 
-        ClearPersistedSettingAliases(normalizedKey);
+        var clearAliases = ClearPersistedSettingAliasesAsync(normalizedKey);
         _settingsStore.Save(_viewModel.Settings);
         _viewModel.NotifySettingsChangedFromOfficialWebView(normalizedKey);
+        await clearAliases.ConfigureAwait(false);
     }
 
-    private void ClearPersistedSettingAliases(string normalizedKey)
+    private Task ClearPersistedSettingAliasesAsync(string normalizedKey)
     {
-        _stateStore.Set(PersistedSettingPrefix + normalizedKey, null);
-        _stateStore.Set(PersistedSettingPrefix + LegacySettingPrefix + normalizedKey, null);
+        return Task.WhenAll(
+            _stateStore.SetAsync(PersistedSettingPrefix + normalizedKey, null),
+            _stateStore.SetAsync(PersistedSettingPrefix + LegacySettingPrefix + normalizedKey, null));
     }
 
     private static string NormalizeEnumSetting(JToken? value, string fallback, params string[] allowedValues)
@@ -1530,7 +1527,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         }
     }
 
-    private void HandlePersistedAtomUpdate(JObject message)
+    private async Task HandlePersistedAtomUpdateAsync(JObject message)
     {
         var key = message["key"]?.Value<string>();
         if (string.IsNullOrWhiteSpace(key))
@@ -1540,7 +1537,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
 
         var deleted = message["deleted"]?.Value<bool>() == true;
         var value = deleted ? null : message["value"]?.DeepClone();
-        _stateStore.Set(key!, value);
+        await _stateStore.SetAsync(key!, value).ConfigureAwait(false);
         Post(new JObject
         {
             ["type"] = "persisted-atom-updated",

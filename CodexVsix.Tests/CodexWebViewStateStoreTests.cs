@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using CodexVsix.Services;
 using Newtonsoft.Json.Linq;
@@ -15,31 +17,53 @@ public sealed class CodexWebViewStateStoreTests
         var path = Path.Combine(temp.Path, "state.json");
         var chat = new CodexWebViewStateStore(path);
         var settings = new CodexWebViewStateStore(path);
-        Assert.Empty(chat.GetSnapshot());
-        Assert.Empty(settings.GetSnapshot());
+        Assert.Empty(await chat.GetSnapshotAsync());
+        Assert.Empty(await settings.GetSnapshotAsync());
 
         await Task.WhenAll(
-            Task.Run(() => chat.Set("pinnedThreadIds", new JArray("thread"))),
-            Task.Run(() => settings.Set("preferredOpenTarget", new JValue("editor"))));
+            chat.SetAsync("pinnedThreadIds", new JArray("thread")),
+            settings.SetAsync("preferredOpenTarget", new JValue("editor")));
 
-        Assert.Equal("thread", settings.Get("pinnedThreadIds")?[0]?.Value<string>());
-        Assert.Equal("editor", chat.Get("preferredOpenTarget")?.Value<string>());
+        Assert.Equal("thread", (await settings.GetAsync("pinnedThreadIds"))?[0]?.Value<string>());
+        Assert.Equal("editor", (await chat.GetAsync("preferredOpenTarget"))?.Value<string>());
     }
 
     [Fact]
-    public void FailedReplacementPreservesTheLastPersistedState()
+    public async Task FailedReplacementPreservesTheLastPersistedState()
     {
         using var temp = new TemporaryDirectory();
         var path = Path.Combine(temp.Path, "state.json");
         var store = new CodexWebViewStateStore(path);
-        store.Set("existing", new JValue("valid"));
+        await store.SetAsync("existing", new JValue("valid"));
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.ThrowsAny<IOException>(() => store.Set("new", new JValue(true)));
+            await Assert.ThrowsAnyAsync<IOException>(() => store.SetAsync("new", new JValue(true)));
         }
 
-        Assert.Equal("valid", store.Get("existing")?.Value<string>());
-        Assert.Null(store.Get("new"));
+        Assert.Equal("valid", (await store.GetAsync("existing"))?.Value<string>());
+        Assert.Null(await store.GetAsync("new"));
         Assert.Single(Directory.GetFiles(temp.Path));
+        await store.SetAsync("new", new JValue(true));
+        Assert.True((await store.GetAsync("new"))?.Value<bool>());
+    }
+
+    [Fact]
+    public async Task QueuedWritesAreVisibleToReadersAndIdenticalValuesLeaveTheFileUntouched()
+    {
+        using var temp = new TemporaryDirectory();
+        var path = Path.Combine(temp.Path, "state.json");
+        var store = new CodexWebViewStateStore(path);
+        var writes = Enumerable.Range(0, 100)
+            .Select(i => store.SetAsync("state-" + i, new JValue(i))).ToArray();
+        var last = store.SetAsync("state-0", new JValue(42));
+        var snapshot = await store.GetSnapshotAsync();
+        Assert.Equal(100, snapshot.Count);
+        Assert.Equal(42, snapshot["state-0"]?.Value<int>());
+        await Task.WhenAll(writes.Append(last));
+
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-2));
+        var timestamp = File.GetLastWriteTimeUtc(path);
+        await Task.WhenAll(store.SetAsync("state-0", new JValue(42)), store.SetAsync("absent", JValue.CreateNull()));
+        Assert.Equal(timestamp, File.GetLastWriteTimeUtc(path));
     }
 }

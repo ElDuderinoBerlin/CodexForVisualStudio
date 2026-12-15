@@ -1,15 +1,22 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CodexVsix.Services;
 
+[SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The write queue starts exclusively on the thread pool and does not depend on the Visual Studio UI context.")]
 internal sealed class CodexWebViewStateStore
 {
     private readonly string _stateFile;
     private readonly string _mutexName;
+    private readonly object _queueLock = new();
+    private Dictionary<string, JToken?>? _pending;
+    private Task _writeTail = Task.CompletedTask;
 
     public CodexWebViewStateStore() : this(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -23,46 +30,80 @@ internal sealed class CodexWebViewStateStore
         _mutexName = ExtensionSettingsStore.BuildSettingsMutexName(_stateFile);
     }
 
-    public JObject GetSnapshot() => WithLock(() =>
+    public Task<JObject> GetSnapshotAsync()
     {
-        try { return ReadState(); }
-        catch (JsonException) { return new JObject(); }
-        catch (IOException) { return new JObject(); }
-        catch (UnauthorizedAccessException) { return new JObject(); }
-    });
-
-    public JToken? Get(string key)
-    {
-        if (string.IsNullOrWhiteSpace(key))
+        Task earlierWrites;
+        lock (_queueLock) earlierWrites = _writeTail;
+        return Task.Run(async () =>
         {
-            return null;
-        }
-
-        return GetSnapshot()[key];
+            await WaitForEarlierWriteAsync(earlierWrites).ConfigureAwait(false);
+            return WithLock(() =>
+            {
+                try { return ReadState(); }
+                catch (JsonException) { return new JObject(); }
+                catch (IOException) { return new JObject(); }
+                catch (UnauthorizedAccessException) { return new JObject(); }
+            });
+        });
     }
 
-    public void Set(string key, JToken? value)
+    public async Task<JToken?> GetAsync(string key) =>
+        string.IsNullOrWhiteSpace(key) ? null : (await GetSnapshotAsync().ConfigureAwait(false))[key];
+
+    public Task SetAsync(string key, JToken? value)
     {
-        if (string.IsNullOrWhiteSpace(key))
+        if (string.IsNullOrWhiteSpace(key)) return Task.CompletedTask;
+        var snapshot = value is null || value.Type == JTokenType.Null || value.Type == JTokenType.Undefined
+            ? null : value.DeepClone();
+
+        lock (_queueLock)
         {
-            return;
+            if (_pending is null)
+            {
+                var previous = _writeTail;
+                var batch = new Dictionary<string, JToken?>(StringComparer.Ordinal);
+                _pending = batch;
+                _writeTail = Task.Run(() => PersistQueuedAsync(batch, previous));
+            }
+
+            _pending[key] = snapshot;
+            return _writeTail;
         }
+    }
+
+    private async Task PersistQueuedAsync(Dictionary<string, JToken?> batch, Task previous)
+    {
+        await Task.Delay(30).ConfigureAwait(false);
+        lock (_queueLock) _pending = null;
+        await WaitForEarlierWriteAsync(previous).ConfigureAwait(false);
 
         WithLock(() =>
         {
             var state = ReadState();
-            if (value is null || value.Type == JTokenType.Null || value.Type == JTokenType.Undefined)
+            var changed = false;
+            foreach (var change in batch)
             {
-                state.Remove(key);
-            }
-            else
-            {
-                state[key] = value.DeepClone();
+                if (change.Value is null)
+                {
+                    if (state.Remove(change.Key)) changed = true;
+                }
+                else if (!JToken.DeepEquals(state[change.Key], change.Value))
+                {
+                    state[change.Key] = change.Value;
+                    changed = true;
+                }
             }
 
-            SaveState(state);
-            return true;
+            if (changed) SaveState(state);
+            return changed;
         });
+    }
+
+    private static async Task WaitForEarlierWriteAsync(Task previous)
+    {
+        // A failed batch is reported to its writers. Later operations can still retry against the saved file.
+        try { await previous.ConfigureAwait(false); }
+        catch (Exception) when (previous.IsFaulted) { }
     }
 
     private T WithLock<T>(Func<T> operation)

@@ -116,7 +116,7 @@ Für die Suche werden zuerst Dateimetadaten ermittelt. Danach lädt `GetReviewSe
 
 Ein Schlüsselzugriff nimmt einen prozessübergreifenden Mutex und liest das gesamte Zustands-JSON. Jeder Schreibzugriff lädt und serialisiert den gesamten Zustand und ersetzt ihn atomar. Bei häufigen Zustandsmeldungen oder gleichzeitig geöffneten Fenstern fällt dieser Aufwand mehrfach an. Der Lock hat ein Wartebudget von fünf Sekunden. [Lesen, Schreiben und Mutex, Zeile 26](CodexVsix/Services/CodexWebViewStateStore.cs#L26) · [Bridge-Zugriffe, Zeile 502](CodexVsix/Services/CodexOfficialWebViewBridge.cs#L502)
 
-- [ ] Persistierung außerhalb des UI-Pfads bündeln und identische Werte überspringen. Den prozessübergreifenden Schutz vor verlorenen Änderungen beibehalten und mit zwei VS-Instanzen messen.
+- [x] ✅ WebView-Einstellungen werden im Hintergrund gebündelt. Identische Werte überspringen die Dateiersetzung. 31 gezielte Tests bestanden. Zwei experimentelle Visual-Studio-Prozesse schrieben gleichzeitig jeweils 100 Werte und lasen anschließend alle 200 zurück. Die ersten Schreibserien dauerten 51 ms und 3.082 ms, die Wiederholung mit identischen Werten dauerte 42 ms und 37 ms und ließ den Datei-Zeitstempel unverändert. Die längste gemessene Unterbrechung der Eingabeverarbeitung lag beim ersten Lauf bei 30 ms beziehungsweise 1.183 ms. Synthetischer Lauf während des VS-Starts ohne Vergleichsmessung.
 
 ### R13 · P3 · Dateisuche und klassische Bildanhänge erzeugen vermeidbare Arbeit
 
