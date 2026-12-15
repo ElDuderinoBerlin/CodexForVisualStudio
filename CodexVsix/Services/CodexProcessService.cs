@@ -54,6 +54,8 @@ public sealed class CodexProcessService : IDisposable
 
     private readonly SemaphoreSlim _executionGate = new(1, 1);
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private readonly CancellationTokenSource _shutdown = new();
+    private bool _disposed;
     private readonly object _syncRoot = new();
     private readonly object _writeLock = new();
     private readonly Dictionary<long, PendingRequest> _pendingRequests = new();
@@ -162,6 +164,8 @@ public sealed class CodexProcessService : IDisposable
         Action<long, long?>? onTokenUsage,
         CancellationToken cancellationToken)
     {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        cancellationToken = lifetime.Token;
         await _executionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
@@ -174,10 +178,12 @@ public sealed class CodexProcessService : IDisposable
             var turnState = new ActiveTurnState(onOutput, onError, onEventMessage, onTokenUsage);
             lock (_syncRoot)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_disposed) throw new ObjectDisposedException(nameof(CodexProcessService));
                 _activeTurn = turnState;
             }
 
-            using (cancellationToken.Register(() => _ = InterruptActiveTurnAsync()))
+            using (cancellationToken.Register(() => _ = RequestTurnCancellationAsync(turnState)))
             {
                 try
                 {
@@ -198,6 +204,12 @@ public sealed class CodexProcessService : IDisposable
                 }
                 finally
                 {
+                    // A canceled start request can finish before the token callback runs.
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        await RequestTurnCancellationAsync(turnState).ConfigureAwait(false);
+                    }
+
                     lock (_syncRoot)
                     {
                         if (ReferenceEquals(_activeTurn, turnState))
@@ -218,13 +230,16 @@ public sealed class CodexProcessService : IDisposable
     {
         lock (_syncRoot)
         {
+            if (_disposed) return;
+            _disposed = true;
             _activeTurn?.TrySetResult(1);
             _activeTurn = null;
         }
 
+        _shutdown.Cancel();
         RestartServer(clearConfig: true);
-        _executionGate.Dispose();
-        _lifecycleGate.Dispose();
+        // Waiters are canceled and holders can still release their gates during shutdown.
+        // The semaphores' wait handles are never requested.
     }
 
     public void ResetThread()
@@ -242,26 +257,69 @@ public sealed class CodexProcessService : IDisposable
         _ = CancelActiveTurnAsync();
     }
 
-    public async Task CancelActiveTurnAsync()
+    public Task CancelActiveTurnAsync()
     {
-        ActiveTurnState? turnState;
         lock (_syncRoot)
         {
-            turnState = _activeTurn;
+            return _activeTurn is null ? Task.CompletedTask : RequestTurnCancellationAsync(_activeTurn);
         }
+    }
 
-        if (turnState is null)
+    private Task RequestTurnCancellationAsync(ActiveTurnState turnState)
+    {
+        lock (_syncRoot)
         {
-            return;
-        }
+            if (_disposed || !ReferenceEquals(_activeTurn, turnState) || turnState.Completion.Task.IsCompleted)
+            {
+                return turnState.CancellationTask ?? Task.CompletedTask;
+            }
 
-        var interrupted = await InterruptActiveTurnAsync().ConfigureAwait(false);
-        if (!interrupted)
+            var generation = _serverGeneration;
+            var threadId = _threadId;
+            var turnId = turnState.TurnId;
+            return turnState.CancellationTask ??= Task.Run(() => CancelTurnAsync(turnState, threadId, turnId, generation));
+        }
+    }
+
+    [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "Turn completion is signaled by the background app-server reader.")]
+    private async Task CancelTurnAsync(ActiveTurnState turnState, string? threadId, string? turnId, long generation)
+    {
+        if (string.IsNullOrWhiteSpace(threadId) || string.IsNullOrWhiteSpace(turnId) ||
+            !await InterruptTurnAndWaitAsync(
+                token => SendRequestAsync("turn/interrupt", new { threadId, turnId }, token, generation),
+                turnState.Completion.Task, TimeSpan.FromSeconds(5), _shutdown.Token).ConfigureAwait(false))
         {
-            RestartServer(clearConfig: false);
-        }
+            if (!_shutdown.IsCancellationRequested && !turnState.Completion.Task.IsCompleted)
+            {
+                RestartServer(clearConfig: false, expectedGeneration: generation);
+            }
 
-        turnState.TrySetResult(1);
+            turnState.TrySetResult(1);
+        }
+    }
+
+    [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "Both signals are independent of the Visual Studio UI context.")]
+    internal static async Task<bool> InterruptTurnAndWaitAsync(Func<CancellationToken, Task> interrupt,
+        Task completion, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        var expired = Task.Delay(Timeout.Infinite, deadline.Token);
+        try
+        {
+            var request = interrupt(deadline.Token);
+            if (await Task.WhenAny(request, expired).ConfigureAwait(false) != request) return false;
+            await request.ConfigureAwait(false);
+            return await Task.WhenAny(completion, expired).ConfigureAwait(false) == completion;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            deadline.Cancel();
+        }
     }
 
     public async Task<bool> SteerActiveTurnAsync(
@@ -1944,43 +2002,8 @@ public sealed class CodexProcessService : IDisposable
         turnState.OnOutput(text!);
     }
 
-    private async Task<bool> InterruptActiveTurnAsync()
-    {
-        ActiveTurnState? turnState;
-        string? threadId;
-        lock (_syncRoot)
-        {
-            turnState = _activeTurn;
-            threadId = _threadId;
-        }
-
-        if (turnState is null || string.IsNullOrWhiteSpace(turnState.TurnId) || string.IsNullOrWhiteSpace(threadId))
-        {
-            return false;
-        }
-
-        if (turnState.InterruptRequested)
-        {
-            return true;
-        }
-
-        turnState.InterruptRequested = true;
-
-        try
-        {
-            await SendRequestAsync(
-                "turn/interrupt",
-                new { threadId, turnId = turnState.TurnId },
-                CancellationToken.None).ConfigureAwait(false);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private async Task<JToken?> SendRequestAsync(string method, object? parameters, CancellationToken cancellationToken)
+    private async Task<JToken?> SendRequestAsync(string method, object? parameters, CancellationToken cancellationToken,
+        long? expectedGeneration = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var id = Interlocked.Increment(ref _nextRequestId);
@@ -1989,7 +2012,8 @@ public sealed class CodexProcessService : IDisposable
 
         lock (_syncRoot)
         {
-            if (_serverInput is null || _serverProcess is null || _serverProcess.HasExited)
+            if (_disposed || _serverInput is null || _serverProcess is null || _serverProcess.HasExited
+                || (expectedGeneration.HasValue && expectedGeneration.Value != _serverGeneration))
             {
                 throw new InvalidOperationException(GetLocalization().AppServerUnavailable);
             }
@@ -4757,7 +4781,7 @@ public sealed class CodexProcessService : IDisposable
         turnState?.TrySetResult(1);
     }
 
-    private void RestartServer(bool clearConfig)
+    private void RestartServer(bool clearConfig, long? expectedGeneration = null)
     {
         Process? process;
         StreamWriter? input;
@@ -4765,6 +4789,7 @@ public sealed class CodexProcessService : IDisposable
 
         lock (_syncRoot)
         {
+            if (expectedGeneration.HasValue && expectedGeneration.Value != _serverGeneration) return;
             process = _serverProcess;
             input = _serverInput;
             pendingRequests = _pendingRequests.Values.Select(request => request.Completion).ToList();
@@ -5560,7 +5585,7 @@ public sealed class CodexProcessService : IDisposable
         public Dictionary<string, StringBuilder> PlanTextByItemId { get; } = new(StringComparer.Ordinal);
         public string? TurnId { get; set; }
         public bool HasAssistantOutput { get; set; }
-        public bool InterruptRequested { get; set; }
+        public Task? CancellationTask { get; set; }
 
         public string AppendPlanDelta(string? itemId, string delta)
         {
