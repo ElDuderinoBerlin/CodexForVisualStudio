@@ -2,13 +2,23 @@
 
 ![Codex Workbench logo, a purple ribbon brain](marketplace/codex-workbench-ribbon.png)
 
-This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 2026. It brings Codex chat, solution context, and file comparisons into the IDE. This community fork is based on the original [Codex Community Connector](https://github.com/rodrigojager/codex-visual-studio-extension) project.
+This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 2026. It brings Codex chat, solution context, agents, and inline file comparisons into the IDE. This community fork is based on the original [Codex Community Connector](https://github.com/rodrigojager/codex-visual-studio-extension) project.
 
 **Original author:** [Rodrigo Jager](https://rodrigojager.com/)
 
 **Fork improvements:** [Martin Martinsson (ElDuderinoBerlin)](https://github.com/ElDuderinoBerlin)
 
 **Copyright © 2026 Rodrigo Jager** · [MIT License](LICENSE)
+
+## Screenshots
+
+| Codex chat | Settings |
+| --- | --- |
+| <img src="images/codex.chat.png" width="360" alt="Docked Codex chat showing a completed edit and the follow-up composer"> | <img src="images/codex.settings.png" width="360" alt="Codex settings for language, code review, the composer, and diagnostic logging"> |
+
+| Visual Studio commands | Model and reasoning selection |
+| --- | --- |
+| <img src="images/codex.menu.png" width="360" alt="Visual Studio View menu with Codex Workbench, New Codex Agent, and other Codex commands"> | <img src="images/codex.models.png" width="240" alt="Codex model picker with reasoning effort and speed options"> |
 
 ## Changes
 
@@ -45,6 +55,7 @@ The VSSDK host manages the WebView, editor context, native diff view, and approv
 2. Install the Codex CLI locally and run `codex --version` to confirm it is available. Sign in with `codex login` or configure your provider locally. Shell diffs require `git`.
 3. Download and install the `.vsix` from [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexWorkbench/releases). The [publishing guide](VEROEFFENTLICHUNG.md) explains how to launch the VSIX Installer directly if opening the package brings up a console window.
 4. Open **View → Codex Workbench** in Visual Studio. Add files as context from Solution Explorer, insert file references with `@` search, or attach images using the file picker or clipboard.
+5. To start a new agent, choose **View → New Codex Agent**.
 
 The fork has its own VSIX identity as of 1.3.12. Visual Studio lists it as a new extension. If you have 1.3.11 or an earlier build under the original identity, disable that entry before switching to the fork.
 
