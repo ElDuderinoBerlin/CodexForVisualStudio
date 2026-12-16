@@ -20,7 +20,7 @@ public sealed class CodexToolWindow : ToolWindowPane
     public CodexToolWindow() : base(null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        Caption = "Codex Workbench for Visual Studio";
+        Caption = "Codex Workbench";
 
         try
         {

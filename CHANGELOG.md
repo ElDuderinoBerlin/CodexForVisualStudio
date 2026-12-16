@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.21 - 2026-12-16
+
+- Use the purple Synapse logo on a transparent background for the Marketplace, README, and Visual Studio commands.
+- Shorten the Visual Studio menu entry and tool window title to Codex Workbench.
+
 ## 1.3.20 - 2026-12-16
 
 - Update the extension and documentation links to the renamed CodexWorkbench GitHub repository.
