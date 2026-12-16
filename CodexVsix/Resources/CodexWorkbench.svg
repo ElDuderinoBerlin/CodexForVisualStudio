@@ -1,8 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
-  <title id="title">Codex Workbench – Synapse</title>
-  <g fill="none" stroke="#BC91FF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M64 34c-6-15-26-14-31 2-11-2-19 7-17 18-9 7-6 22 4 25-2 12 9 21 20 18 7 9 19 9 24-1 5 10 17 10 24 1 11 3 22-6 20-18 10-3 13-18 4-25 2-11-6-20-17-18-5-16-25-17-31-2Zm0 0v62"/>
-    <path d="M34 39c0 12 8 18 18 17M21 77c4-8 14-9 20-5s7 12 4 17m50-50c0 12-8 18-18 17m30 21c-4-8-14-9-20-5s-7 12-4 17" stroke="#F0B3FA"/>
+  <title id="title">Codex Workbench – Bandschleife</title>
+  <path d="M75 100c7 4 11 8 13 16 1 4-2 6-5 5-2-1-3-4-4-7-2-4-5-7-10-10z" fill="#9163cb"/>
+  <path d="M10 56C7 43 14 31 25 25c7-13 22-18 33-15 9-6 23-5 32 2 12 1 24 11 25 24 8 11 8 28 1 39-2 16-13 29-29 31-10 2-18-1-24-9-9 0-16-3-22-9C19 91 5 77 10 56Z" fill="#7543a7"/>
+  <path d="M10 59c3 15 13 21 29 20 9 10 16 12 26 11 8 9 19 13 31 8a31 31 0 0 0 17-17c-4 14-13 23-26 25-10 2-18-1-24-9-9 0-16-3-22-9C21 90 8 78 10 59Z" fill="#553179"/>
+  <g fill="none" stroke="#43235f" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 59c3-12 9-20 19-24 8-4 12-8 15-17" stroke-width="15"/>
+    <path d="M34 68c-7-3-9-10-5-15 4-6 11-6 15-2 5 5 6 11 12 11 7 0 9-10 9-17 0-15 9-25 21-24" stroke-width="17"/>
+    <path d="M54 85c7-9 19-11 29-16 11-5 17-11 18-21 1-7-4-14-10-14-8 0-13 8-13 19" stroke-width="18"/>
+    <path d="M74 94c7-8 16-8 24-10 8-2 14-6 17-16" stroke-width="15"/>
   </g>
-  <g fill="#FFF2FF"><circle cx="52" cy="56" r="4"/><circle cx="77" cy="56" r="4"/><circle cx="64" cy="72" r="4"/></g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 56c3-11 9-17 19-22 8-4 12-8 15-16" stroke="#c38cf2" stroke-width="10"/>
+    <path d="M34 66c-6-3-8-9-4-14 3-5 10-5 14-1 5 5 6 11 12 11 7 0 9-10 9-17 0-15 9-25 21-24" stroke="#dbadfb" stroke-width="11"/>
+    <path d="M54 83c7-9 19-11 29-16 11-5 17-11 18-21 1-7-4-13-10-13-8 0-13 8-13 19" stroke="#b174e0" stroke-width="12"/>
+    <path d="M75 92c7-7 15-7 23-9 8-2 14-6 17-15M89 99c6 0 11-2 16-7" stroke="#a36ad4" stroke-width="8"/>
+  </g>
 </svg>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.24 - 2026-12-16
+
+- Use the selected purple ribbon brain logo in the Marketplace and README. Render a dedicated 16-pixel menu icon and refresh the menu resource on upgrade.
+
 ## 1.3.23 - 2026-12-16
 
 - Restore Visual Studio command icons using a purple bitmap drawn on the 16-pixel menu grid. Refresh the menu resource on upgrade.
