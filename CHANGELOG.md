@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.22 - 2026-12-16
+
+- Render Visual Studio command icons from a transparent vector at the requested display scale. Preserve the purple colors without a marker pixel.
+
 ## 1.3.21 - 2026-12-16
 
 - Use the purple Synapse logo on a transparent background for the Marketplace, README, and Visual Studio commands.

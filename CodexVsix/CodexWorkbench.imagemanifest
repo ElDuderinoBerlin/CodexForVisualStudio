@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageManifest xmlns="http://schemas.microsoft.com/VisualStudio/ImageManifestSchema/2014">
+  <Images>
+    <Image Guid="7BC2A5B9-7BC4-44AD-BF73-4D8C4634D7A7" ID="1" AllowColorInversion="false">
+      <Source Uri="/CodexForVisualStudio;component/Resources/CodexWorkbenchMenu.xaml" />
+    </Image>
+  </Images>
+</ImageManifest>

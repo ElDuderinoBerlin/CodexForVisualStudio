@@ -1,0 +1,10 @@
+<Canvas xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Width="128" Height="128">
+  <Path Stroke="#BC91FF" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+        Data="M64 34c-6-15-26-14-31 2-11-2-19 7-17 18-9 7-6 22 4 25-2 12 9 21 20 18 7 9 19 9 24-1 5 10 17 10 24 1 11 3 22-6 20-18 10-3 13-18 4-25 2-11-6-20-17-18-5-16-25-17-31-2Zm0 0v62" />
+  <Path Stroke="#F0B3FA" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+        Data="M34 39c0 12 8 18 18 17M21 77c4-8 14-9 20-5s7 12 4 17m50-50c0 12-8 18-18 17m30 21c-4-8-14-9-20-5s-7 12-4 17" />
+  <Ellipse Width="9" Height="9" Canvas.Left="47.5" Canvas.Top="51.5" Fill="#FFF2FF" />
+  <Ellipse Width="9" Height="9" Canvas.Left="72.5" Canvas.Top="51.5" Fill="#FFF2FF" />
+  <Ellipse Width="9" Height="9" Canvas.Left="59.5" Canvas.Top="67.5" Fill="#FFF2FF" />
+</Canvas>
