@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.23 - 2026-12-16
+
+- Restore Visual Studio command icons using a purple bitmap drawn on the 16-pixel menu grid. Refresh the menu resource on upgrade.
+
 ## 1.3.22 - 2026-12-16
 
 - Render Visual Studio command icons from a transparent vector at the requested display scale. Preserve the purple colors without a marker pixel.

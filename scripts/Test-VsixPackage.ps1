@@ -46,7 +46,6 @@ try {
         "git-worker/DOTNET-THIRD-PARTY-NOTICES.txt",
         "CodexForVisualStudio.pkgdef",
         "Menus.ctmenu",
-        "CodexWorkbench.imagemanifest",
         "Newtonsoft.Json.dll",
         "Microsoft.Web.WebView2.Core.dll",
         "Microsoft.Web.WebView2.Wpf.dll",

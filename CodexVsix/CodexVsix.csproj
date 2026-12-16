@@ -150,11 +150,6 @@
     <VSCTCompile Include="Commands.vsct">
       <ResourceName>Menus.ctmenu</ResourceName>
     </VSCTCompile>
-    <Page Remove="Resources\CodexWorkbenchMenu.xaml" />
-    <Resource Include="Resources\CodexWorkbenchMenu.xaml" />
-    <Content Include="CodexWorkbench.imagemanifest">
-      <IncludeInVSIX>true</IncludeInVSIX>
-    </Content>
     <Content Include="Resources\MarketplaceIcon.png">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>

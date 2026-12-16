@@ -19,8 +19,7 @@
     <Buttons>
       <Button guid="guidCodexCommandSet" id="ShowCodexToolWindowCommand" priority="0x0100" type="Button">
         <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Codex Workbench</ButtonText>
           <CommandName>View.CodexForVisualStudio</CommandName>
@@ -29,8 +28,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="OpenSidebarCommand" priority="0x0110" type="Button">
         <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Open Codex Sidebar</ButtonText>
           <CommandName>CodexForVisualStudio.OpenSidebar</CommandName>
@@ -39,8 +37,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="NewCodexAgentCommand" priority="0x0120" type="Button">
         <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>New Codex Agent</ButtonText>
           <CommandName>CodexForVisualStudio.NewAgent</CommandName>
@@ -49,8 +46,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="OpenCodexSettingsCommand" priority="0x0130" type="Button">
         <Parent guid="guidCodexCommandSet" id="MyMenuGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Codex Settings</ButtonText>
           <CommandName>CodexForVisualStudio.OpenSettings</CommandName>
@@ -75,8 +71,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="ImplementTodoCommand" priority="0x0100" type="Button">
         <Parent guid="guidCodexCommandSet" id="CodexEditorContextGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Implement with Codex</ButtonText>
           <CommandName>CodexForVisualStudio.ImplementWithCodex</CommandName>
@@ -85,8 +80,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="AddSelectionToThreadCommand" priority="0x0110" type="Button">
         <Parent guid="guidCodexCommandSet" id="CodexEditorContextGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Add to Codex Thread</ButtonText>
           <CommandName>CodexForVisualStudio.AddToThread</CommandName>
@@ -95,8 +89,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="ReviewSelectionCommand" priority="0x0120" type="Button">
         <Parent guid="guidCodexCommandSet" id="CodexEditorContextGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Review with Codex</ButtonText>
           <CommandName>CodexForVisualStudio.ReviewSelection</CommandName>
@@ -105,8 +98,7 @@
       </Button>
       <Button guid="guidCodexCommandSet" id="AddFileToThreadCommand" priority="0x0100" type="Button">
         <Parent guid="guidCodexCommandSet" id="CodexItemContextGroup" />
-        <Icon guid="guidImages" id="CodexWorkbenchIcon" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>Add File to Codex Thread</ButtonText>
           <CommandName>CodexForVisualStudio.AddFileToThread</CommandName>
@@ -115,6 +107,9 @@
       </Button>
     </Buttons>
 
+    <Bitmaps>
+      <Bitmap guid="guidImages" href="Resources\Images.png" usedList="bmpPic1" />
+    </Bitmaps>
   </Commands>
 
   <KeyBindings>
@@ -139,7 +134,7 @@
       <IDSymbol name="ShowCodexRuntimeDiagnosticsCommand" value="0x0109" />
     </GuidSymbol>
     <GuidSymbol name="guidImages" value="{7BC2A5B9-7BC4-44AD-BF73-4D8C4634D7A7}">
-      <IDSymbol name="CodexWorkbenchIcon" value="1" />
+      <IDSymbol name="bmpPic1" value="1" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>
