@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.30 - 2026-12-18
+
+- Show follow-up suggestions automatically as semi-transparent grey text in the empty composer. Accept with Tab or start typing to use your own draft.
+
 ## 1.3.29 - 2026-12-18
 
 - Add a persistent, multilingual Show follow-up suggestions option, enabled by default. Apply changes immediately across open chat windows.

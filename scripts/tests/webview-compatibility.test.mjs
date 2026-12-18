@@ -341,16 +341,15 @@ test('follow-up suggestions use explicit next steps and review files from the co
   };
   const draft = buildFollowUpSuggestion([completed], 'en-US');
   assert.match(draft.text, /Prüfe die Restmenge in Phase 4/);
-  assert.equal(draft.useLabel, 'Use suggestion');
-  assert.equal(draft.turnId, 'turn-3');
+  assert.match(draft.ariaLabel, /^Use suggestion \(Tab\)/);
   const review = buildFollowUpSuggestion([{ ...completed, items: completed.items.map(item => item.type === 'agentMessage' ?
     { ...item, text: 'Die Prüfungen wurden im Code-Review-Solution.md dokumentiert.' } : item) }], 'de-DE');
   assert.match(review.text, /nächsten offenen Punkt in Code-Review-Solution.md/);
-  assert.equal(review.useLabel, 'Vorschlag übernehmen');
+  assert.match(review.ariaLabel, /^Vorschlag übernehmen \(Tab\)/);
   assert.equal(buildFollowUpSuggestion([{ ...completed, status: 'in_progress' }], 'de-DE'), null);
   assert.equal(buildFollowUpSuggestion([completed, { status: 'interrupted', items: [] }], 'de-DE'), null);
   assert.equal(buildFollowUpSuggestion([], 'de-DE'), null);
-  assert.equal(buildFollowUpSuggestion([completed, { turnId: null, status: 'completed', items: [] }], 'de-DE').turnId, 'turn-3');
+  assert.equal(buildFollowUpSuggestion([completed, { turnId: null, status: 'completed', items: [] }], 'en-US').text, draft.text);
   assert.equal(buildFollowUpSuggestion([{ ...completed, error: 'failed' }], 'de-DE'), null);
 });
 
@@ -379,10 +378,13 @@ test('follow-up suggestions and acceptance support every extension language with
   doc.firstChild.content.size = 10;
   assert.equal(canAcceptFollowUpSuggestion({ key: 'Tab' }, controller), false);
   assert.match(composer, /workbenchShowSuggestion\?workbenchSuggestion\.text:T\?\?Km/);
-  assert.match(composer, /X\.setText\(workbenchSuggestion\.text\),setWorkbenchDismissed\(workbenchSuggestionKey\),X\.focus\(\)/);
+  assert.match(composer, /X\.setText\(workbenchSuggestion\.text\),X\.focus\(\)/);
   assert.match(composer, /canAcceptFollowUpSuggestion\(e,X\)/);
   assert.match(composer, /workbenchComposerEmpty&&!na&&!ni&&!Vt/);
   assert.match(composer, /workbenchSuggestionsEnabled=\(0,Z\.useSyncExternalStore\)\(subscribeFollowUpSuggestions,getFollowUpSuggestionsEnabled,getFollowUpSuggestionsEnabled\)/);
   assert.match(composer, /!workbenchSuggestionsEnabled\|\|K==null/);
   assert.match(composer, /Zc=!workbenchShowSuggestion&&M_/);
+  assert.doesNotMatch(composer, /workbenchDismissed|workbenchSuggestionKey|workbenchSuggestion\.useLabel|workbenchSuggestion\.dismissLabel/);
+  const css = source('anchored-autocomplete-overlay-BuS6Xjko.css');
+  assert.match(css, /\.codex-workbench-followup-suggestion \.ProseMirror \.placeholder:after\s*\{[^}]*opacity: \.5/);
 });

@@ -22,7 +22,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
-- **Contextual follow-up suggestions.** After a completed response, the empty composer can suggest a next step based on the conversation and edited files. Press **Tab** or select **Use suggestion** to insert an editable draft. Dismiss it when you want to write your own message. Suggestions are generated locally in the conversation language. Suggestions are enabled by default. Change **Settings → General → Visual Studio → Show follow-up suggestions** to disable or re-enable them.
+- **Contextual follow-up suggestions.** Automatically display a proposed next step as semi-transparent grey text after a completed response. Accept with **Tab** and edit it before sending.
 
 - **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.
 - **Context usage.** Hover over or focus the context indicator next to the model selector to see live context window statistics.
@@ -68,6 +68,12 @@ The VSSDK host manages the WebView, editor context, native diff view, and approv
 - Hover over options such as **Include IDE context**, **Plan mode**, **Pursue goal**, or **Plugins** to learn what they do. Reasoning effort and Queue/Steer controls also provide explanations.
 - Hover over the small circular context indicator beside the model selector to see the percentage of context used, the number of tokens used, and the model's total context window when reported by Codex. Keyboard users can focus the indicator as well.
 - The context information remains available when general tooltips are disabled. Until the runtime reports usage, the indicator displays that context usage is unavailable.
+
+### Follow-up suggestions
+
+- A suggestion appears automatically while the chat composer is empty. Press **Tab** to insert the proposed text, or start typing to enter your own message.
+- Suggestions are derived locally from the completed conversation and edited files in English, German, French, Spanish, or Portuguese, without extra model requests.
+- **Settings → General → Visual Studio → Show follow-up suggestions** controls visibility. It is enabled by default and the preference is saved.
 
 The fork has its own VSIX identity as of 1.3.12. Visual Studio lists it as a new extension. If you have 1.3.11 or an earlier build under the original identity, disable that entry before switching to the fork.
 

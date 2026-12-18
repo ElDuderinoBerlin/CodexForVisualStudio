@@ -5,35 +5,35 @@ const languages = {
         review: file => `Continue with the next open item in ${file}, verify the result, and check it off when complete.`,
         verify: file => `Review the changes in ${file} and run the relevant checks.`,
         fallback: 'Review the result and list any remaining actionable steps.',
-        use: 'Use suggestion', dismiss: 'Dismiss suggestion'
+        accept: 'Use suggestion'
     },
     de: {
         next: text => `Bitte setze den vorgeschlagenen nächsten Schritt um. ${text}`,
         review: file => `Arbeite den nächsten offenen Punkt in ${file} ab, prüfe das Ergebnis und hake ihn bei Erfolg ab.`,
         verify: file => `Prüfe die Änderungen in ${file} und führe die passenden Tests aus.`,
         fallback: 'Prüfe das Ergebnis und nenne die noch offenen konkreten Schritte.',
-        use: 'Vorschlag übernehmen', dismiss: 'Vorschlag ausblenden'
+        accept: 'Vorschlag übernehmen'
     },
     fr: {
         next: text => `Effectue la prochaine étape proposée. ${text}`,
         review: file => `Traite le prochain point ouvert dans ${file}, vérifie le résultat et coche-le une fois terminé.`,
         verify: file => `Vérifie les modifications dans ${file} et exécute les tests pertinents.`,
         fallback: 'Vérifie le résultat et indique les actions concrètes restantes.',
-        use: 'Utiliser la suggestion', dismiss: 'Masquer la suggestion'
+        accept: 'Utiliser la suggestion'
     },
     es: {
         next: text => `Realiza el siguiente paso propuesto. ${text}`,
         review: file => `Continúa con el siguiente punto pendiente en ${file}, verifica el resultado y márcalo como completado.`,
         verify: file => `Revisa los cambios en ${file} y ejecuta las pruebas pertinentes.`,
         fallback: 'Verifica el resultado e indica los pasos concretos pendientes.',
-        use: 'Usar sugerencia', dismiss: 'Ocultar sugerencia'
+        accept: 'Usar sugerencia'
     },
     pt: {
         next: text => `Execute a próxima etapa proposta. ${text}`,
         review: file => `Trabalhe no próximo item aberto em ${file}, verifique o resultado e marque-o como concluído.`,
         verify: file => `Revise as alterações em ${file} e execute os testes pertinentes.`,
         fallback: 'Verifique o resultado e indique as próximas ações pendentes.',
-        use: 'Usar sugestão', dismiss: 'Ocultar sugestão'
+        accept: 'Usar sugestão'
     }
 };
 
@@ -129,7 +129,7 @@ export function buildFollowUpSuggestion(turns, locale) {
     else if (files.length > 0) text = words.verify(files[0]);
     else text = words.fallback;
 
-    return { text, useLabel: labels.use, dismissLabel: labels.dismiss, turnId: turn.turnId ?? assistant.id ?? '' };
+    return { text, ariaLabel: `${labels.accept} (Tab). ${text}` };
 }
 
 export function canAcceptFollowUpSuggestion(event, composer) {
