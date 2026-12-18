@@ -302,3 +302,57 @@ test('context usage indicator exposes the live token count and an explicit unava
   const hostScript = fs.readFileSync(new URL('../../CodexVsix/UI/CodexWebview/codex-visual-studio-diagnostics.js', import.meta.url), 'utf8');
   assert.match(hostScript, /:not\(\.codex-context-usage-popover\)/);
 });
+
+
+test('follow-up suggestions use explicit next steps and review files from the completed turn', async () => {
+  const { buildFollowUpSuggestion } = await import(new URL('codex-workbench-follow-up-suggestions.js', assets));
+  const completed = {
+    turnId: 'turn-3', status: 'completed', items: [
+      { type: 'userMessage', content: [{ type: 'text', text: 'Bitte prüfe die Phase 3 und hake sie ab.' }] },
+      { type: 'agentMessage', phase: 'final_answer', text: 'Phase 3 ist abgeschlossen.\n**Nächster Schritt:** Prüfe die Restmenge in Phase 4.' },
+      { type: 'fileChange', changes: [{ path: 'D:/Project/Code-Review-Solution.md' }] }
+    ]
+  };
+  const draft = buildFollowUpSuggestion([completed], 'en-US');
+  assert.match(draft.text, /Prüfe die Restmenge in Phase 4/);
+  assert.equal(draft.useLabel, 'Use suggestion');
+  assert.equal(draft.turnId, 'turn-3');
+  const review = buildFollowUpSuggestion([{ ...completed, items: completed.items.map(item => item.type === 'agentMessage' ?
+    { ...item, text: 'Die Prüfungen wurden im Code-Review-Solution.md dokumentiert.' } : item) }], 'de-DE');
+  assert.match(review.text, /nächsten offenen Punkt in Code-Review-Solution.md/);
+  assert.equal(review.useLabel, 'Vorschlag übernehmen');
+  assert.equal(buildFollowUpSuggestion([{ ...completed, status: 'in_progress' }], 'de-DE'), null);
+  assert.equal(buildFollowUpSuggestion([completed, { status: 'interrupted', items: [] }], 'de-DE'), null);
+  assert.equal(buildFollowUpSuggestion([], 'de-DE'), null);
+  assert.equal(buildFollowUpSuggestion([{ ...completed, error: 'failed' }], 'de-DE'), null);
+});
+
+test('follow-up suggestions and acceptance support every extension language without replacing a draft', async () => {
+  const { buildFollowUpSuggestion, canAcceptFollowUpSuggestion } = await import(new URL('codex-workbench-follow-up-suggestions.js', assets));
+  for (const [locale, userText, expected] of [
+    ['en-US', 'Please check the changes', 'Review the changes'],
+    ['de-DE', 'Bitte prüfe die Änderungen', 'Prüfe die Änderungen'],
+    ['fr-FR', 'Vérifie les modifications dans le projet', 'Vérifie les modifications'],
+    ['es-ES', 'Verifica los cambios para el proyecto', 'Revisa los cambios'],
+    ['pt-BR', 'Verifique as alterações para os arquivos', 'Revise as alterações'],
+  ]) {
+    const turn = { status: 'completed', items: [
+      { type: 'userMessage', content: [{ type: 'text', text: userText }] },
+      { type: 'agentMessage', phase: 'final_answer', text: 'All checks are complete.' },
+      { type: 'fileChange', changes: [{ path: 'src/Example.cs' }] },
+    ] };
+    assert.ok(buildFollowUpSuggestion([turn], locale).text.startsWith(expected));
+  }
+  const doc = { childCount: 1, firstChild: { content: { size: 0 } } };
+  const controller = { view: { hasFocus: () => true, state: { doc } } };
+  assert.equal(canAcceptFollowUpSuggestion({ key: 'Tab' }, controller), true);
+  assert.equal(canAcceptFollowUpSuggestion({ key: 'Tab', shiftKey: true }, controller), false);
+  assert.equal(canAcceptFollowUpSuggestion({ key: 'Enter' }, controller), false);
+  assert.equal(canAcceptFollowUpSuggestion({ key: 'Tab', isComposing: true }, controller), false);
+  doc.firstChild.content.size = 10;
+  assert.equal(canAcceptFollowUpSuggestion({ key: 'Tab' }, controller), false);
+  assert.match(composer, /workbenchShowSuggestion\?workbenchSuggestion\.text:T\?\?Km/);
+  assert.match(composer, /X\.setText\(workbenchSuggestion\.text\),setWorkbenchDismissed\(workbenchSuggestionKey\),X\.focus\(\)/);
+  assert.match(composer, /canAcceptFollowUpSuggestion\(e,X\)/);
+  assert.match(composer, /workbenchComposerEmpty&&T==null/);
+});

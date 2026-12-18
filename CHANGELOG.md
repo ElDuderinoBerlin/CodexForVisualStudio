@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.28 - 2026-12-18
+
+- Add contextual follow-up drafts in the local chat composer, with Tab acceptance, dismissal, and multilingual suggestions. Drafts are derived from the completed conversation and edited files.
+
 ## 1.3.27 - 2026-12-18
 
 - Resolve chat file references against the conversation workspace and navigate to the specified line and column in Visual Studio.

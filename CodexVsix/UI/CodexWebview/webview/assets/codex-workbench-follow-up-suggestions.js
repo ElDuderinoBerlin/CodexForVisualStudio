@@ -1,0 +1,135 @@
+// Contextual follow-up drafts derived from the completed local conversation.
+const languages = {
+    en: {
+        next: text => `Please carry out the next step you described. ${text}`,
+        review: file => `Continue with the next open item in ${file}, verify the result, and check it off when complete.`,
+        verify: file => `Review the changes in ${file} and run the relevant checks.`,
+        fallback: 'Review the result and list any remaining actionable steps.',
+        use: 'Use suggestion', dismiss: 'Dismiss suggestion'
+    },
+    de: {
+        next: text => `Bitte setze den vorgeschlagenen nächsten Schritt um. ${text}`,
+        review: file => `Arbeite den nächsten offenen Punkt in ${file} ab, prüfe das Ergebnis und hake ihn bei Erfolg ab.`,
+        verify: file => `Prüfe die Änderungen in ${file} und führe die passenden Tests aus.`,
+        fallback: 'Prüfe das Ergebnis und nenne die noch offenen konkreten Schritte.',
+        use: 'Vorschlag übernehmen', dismiss: 'Vorschlag ausblenden'
+    },
+    fr: {
+        next: text => `Effectue la prochaine étape proposée. ${text}`,
+        review: file => `Traite le prochain point ouvert dans ${file}, vérifie le résultat et coche-le une fois terminé.`,
+        verify: file => `Vérifie les modifications dans ${file} et exécute les tests pertinents.`,
+        fallback: 'Vérifie le résultat et indique les actions concrètes restantes.',
+        use: 'Utiliser la suggestion', dismiss: 'Masquer la suggestion'
+    },
+    es: {
+        next: text => `Realiza el siguiente paso propuesto. ${text}`,
+        review: file => `Continúa con el siguiente punto pendiente en ${file}, verifica el resultado y márcalo como completado.`,
+        verify: file => `Revisa los cambios en ${file} y ejecuta las pruebas pertinentes.`,
+        fallback: 'Verifica el resultado e indica los pasos concretos pendientes.',
+        use: 'Usar sugerencia', dismiss: 'Ocultar sugerencia'
+    },
+    pt: {
+        next: text => `Execute a próxima etapa proposta. ${text}`,
+        review: file => `Trabalhe no próximo item aberto em ${file}, verifique o resultado e marque-o como concluído.`,
+        verify: file => `Revise as alterações em ${file} e execute os testes pertinentes.`,
+        fallback: 'Verifique o resultado e indique as próximas ações pendentes.',
+        use: 'Usar sugestão', dismiss: 'Ocultar sugestão'
+    }
+};
+
+const languagePatterns = {
+    de: /\b(?:und|die|der|das|bitte|kannst|prüfe|fertig|weiter|abgeschlossen|änderungen)\b/giu,
+    fr: /\b(?:les|des|une|avec|pour|dans|étape|vérifie|modifications|terminé)\b/giu,
+    es: /\b(?:los|las|una|para|con|siguiente|cambios|prueba|verifica|completado)\b/giu,
+    pt: /\b(?:uma|com|para|não|próxim[oa]|alterações|verifique|concluído|arquivos|teste)\b/giu,
+    en: /\b(?:the|and|please|with|for|check|next|changes|completed|verify)\b/giu
+};
+
+function languageFromLocale(locale) {
+    const language = String(locale || 'en').split(/[-_]/)[0].toLowerCase();
+    return languages[language] ? language : 'en';
+}
+
+function detectLanguage(text) {
+    const scores = Object.entries(languagePatterns)
+        .map(([language, pattern]) => [language, (text.match(pattern) || []).length])
+        .sort((left, right) => right[1] - left[1]);
+    return scores[0][1] > 0 && scores[0][1] > scores[1][1]
+        ? scores[0][0]
+        : null;
+}
+
+function cleanLine(text) {
+    return text.replace(/\[([^\]]+)\]\([^\n)]*\)/g, '$1')
+        .replace(/^[\s#>*+\-\d.)]+/, '')
+        .replace(/\*\*|__|`/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function nextStep(assistantText) {
+    const marker = /^(?:next (?:step|action)s?|remaining (?:work|steps)|nächste[rn]? (?:schritt[e]?|aktion)|als nächstes|noch offen|siguiente[s]? paso[s]?|próxim[oa]s? (?:passo|etapa)s?|prochaine[s]? étape[s]?|reste à faire)\s*(?:[:–—-]\s*)?(.*)$/iu;
+    const lines = assistantText.replace(/```[\s\S]*?```/g, '').split(/\r?\n/);
+    for (let index = lines.length - 1; index >= 0; index--) {
+        const match = cleanLine(lines[index]).match(marker);
+        if (!match) continue;
+        const text = cleanLine(match[1]) || cleanLine(lines.slice(index + 1).find(line => line.trim()) || '');
+        if (text.length >= 8 && text.length <= 240) return text;
+    }
+    return null;
+}
+
+function fileName(path) {
+    return typeof path === 'string' ? path.replace(/\\/g, '/').split('/').pop() : null;
+}
+
+function changedFiles(turn) {
+    return turn.items.filter(item => item?.type === 'fileChange')
+        .flatMap(item => Array.isArray(item.changes) ? item.changes : [])
+        .map(change => fileName(change?.path))
+        .filter(Boolean);
+}
+
+function getUserText(turn) {
+    const message = turn.items.find(item => item?.type === 'userMessage');
+    const content = message?.content ?? turn.params?.input;
+    return Array.isArray(content)
+        ? content.filter(item => item?.type === 'text').map(item => item.text || '').join(' ')
+        : '';
+}
+
+export function buildFollowUpSuggestion(turns, locale) {
+    const turn = Array.isArray(turns) ? turns[turns.length - 1] : null;
+    if (turn?.status !== 'completed' || turn.error || !Array.isArray(turn.items)) return null;
+
+    const messages = turn.items.filter(item => item?.type === 'agentMessage' && typeof item.text === 'string');
+    const assistant = [...messages].reverse().find(item => item.phase === 'final_answer') ?? messages[messages.length - 1];
+    if (!assistant?.text.trim()) return null;
+
+    const userText = getUserText(turn);
+    const assistantText = assistant.text.slice(-12000);
+    const uiLanguage = languageFromLocale(locale);
+    const language = detectLanguage(userText.slice(0, 4000)) ?? detectLanguage(assistantText) ?? uiLanguage;
+    const words = languages[language];
+    const labels = languages[uiLanguage];
+    const files = changedFiles(turn);
+    const reviewPattern = /\bcode[-_ ]?review(?:[-_][\w.-]+)?\.md\b/iu;
+    const reviewFile = files.find(file => reviewPattern.test(file)) ??
+        (assistantText.match(reviewPattern)?.[0] || userText.match(reviewPattern)?.[0]);
+
+    const step = nextStep(assistantText);
+    let text;
+    if (step) text = words.next(step);
+    else if (reviewFile) text = words.review(reviewFile);
+    else if (files.length > 0) text = words.verify(files[0]);
+    else text = words.fallback;
+
+    return { text, useLabel: labels.use, dismissLabel: labels.dismiss, turnId: turn.turnId ?? assistant.id ?? '' };
+}
+
+export function canAcceptFollowUpSuggestion(event, composer) {
+    if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+        event.isComposing || event.defaultPrevented || !composer.view.hasFocus()) return false;
+    const { doc } = composer.view.state;
+    return doc.childCount === 1 && doc.firstChild?.content.size === 0;
+}
