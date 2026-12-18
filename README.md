@@ -22,7 +22,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
-- **Contextual follow-up suggestions.** After a completed response, the empty composer can suggest a next step based on the conversation and edited files. Press **Tab** or select **Use suggestion** to insert an editable draft. Dismiss it when you want to write your own message. Suggestions are generated locally in the conversation language.
+- **Contextual follow-up suggestions.** After a completed response, the empty composer can suggest a next step based on the conversation and edited files. Press **Tab** or select **Use suggestion** to insert an editable draft. Dismiss it when you want to write your own message. Suggestions are generated locally in the conversation language. Suggestions are enabled by default. Change **Settings → General → Visual Studio → Show follow-up suggestions** to disable or re-enable them.
 
 - **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.
 - **Context usage.** Hover over or focus the context indicator next to the model selector to see live context window statistics.

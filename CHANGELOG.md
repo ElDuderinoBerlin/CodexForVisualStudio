@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.29 - 2026-12-18
+
+- Add a persistent, multilingual Show follow-up suggestions option, enabled by default. Apply changes immediately across open chat windows.
+- Show suggestions after completed responses even in compact composers and after conversation hydration.
+
 ## 1.3.28 - 2026-12-18
 
 - Add contextual follow-up drafts in the local chat composer, with Tab acceptance, dismissal, and multilingual suggestions. Drafts are derived from the completed conversation and edited files.

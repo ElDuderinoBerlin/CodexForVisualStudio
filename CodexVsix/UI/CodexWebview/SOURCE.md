@@ -17,8 +17,8 @@ frozen official bundle or its synchronized shim.
 
 `codex-visual-studio-diagnostics.js` is also host-owned. It contributes the
 opt-in diagnostics switch to the official settings surface while preserving
-the frozen upstream bundle. It also provides the localized tooltip visibility
-switch. Detailed browser logging remains disabled until
+the frozen upstream bundle. It also provides localized switches for tooltips
+and follow-up suggestions. Detailed browser logging remains disabled until
 that setting is explicitly enabled.
 
 The bundled composer and add-context menu also contain localized explanatory

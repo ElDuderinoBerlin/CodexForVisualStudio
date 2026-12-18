@@ -7,6 +7,8 @@
     let currentRoute = (initialRouteNode && initialRouteNode.getAttribute('content')) || '/';
     let enabled = document.querySelector('meta[name="codex-diagnostic-logging-enabled"]')?.getAttribute('content') === 'true';
     let tooltipsEnabled = document.querySelector('meta[name="codex-tooltips-enabled"]')?.getAttribute('content') !== 'false';
+    const suggestionsMeta = document.querySelector('meta[name="codex-follow-up-suggestions-enabled"]');
+    let suggestionsEnabled = suggestionsMeta?.getAttribute('content') !== 'false';
     let mountScheduled = false;
     let observer = null;
 
@@ -17,6 +19,8 @@
                 group: 'Visual Studio',
                 label: 'Habilitar logs de diagnóstico',
                 tooltipLabel: 'Mostrar dicas',
+                suggestionsLabel: 'Mostrar sugestões de continuidade',
+                suggestionsDescription: 'Sugerir uma próxima mensagem editável após uma resposta concluída.',
                 tooltipDescription: 'Mostrar explicações ao passar o mouse sobre os controles.',
                 description: 'Grava diagnósticos técnicos do renderizador e do WebView em arquivos locais rotativos. Desativado por padrão.',
                 composerHeadings: ['Editor', 'Composer']
@@ -27,6 +31,8 @@
                 group: 'Visual Studio',
                 label: 'Habilitar registros de diagnóstico',
                 tooltipLabel: 'Mostrar información sobre herramientas',
+                suggestionsLabel: 'Mostrar sugerencias de seguimiento',
+                suggestionsDescription: 'Sugerir un próximo mensaje editable tras completar una respuesta.',
                 tooltipDescription: 'Mostrar explicaciones al pasar el cursor sobre los controles.',
                 description: 'Guarda diagnósticos técnicos del renderizador y WebView en archivos locales rotativos. Desactivado por defecto.',
                 composerHeadings: ['Editor', 'Redactor', 'Composer']
@@ -36,6 +42,8 @@
             return {
                 group: 'Visual Studio',
                 tooltipLabel: 'Afficher les infobulles',
+                suggestionsLabel: 'Afficher les suggestions de suivi',
+                suggestionsDescription: 'Suggérer un prochain message modifiable après une réponse terminée.',
                 tooltipDescription: 'Afficher des explications au survol des commandes.',
                 label: 'Activer les journaux de diagnostic',
                 description: 'Enregistre les diagnostics techniques du moteur de rendu et de WebView dans des fichiers locaux rotatifs. Désactivé par défaut.',
@@ -46,6 +54,8 @@
             return {
                 group: 'Visual Studio',
                 tooltipLabel: 'Tooltips anzeigen',
+                suggestionsLabel: 'Folgevorschläge anzeigen',
+                suggestionsDescription: 'Nach einer abgeschlossenen Antwort einen bearbeitbaren Nachrichtenvorschlag anzeigen.',
                 tooltipDescription: 'Erklärungen anzeigen, wenn der Mauszeiger über einem Bedienelement steht.',
                 label: 'Diagnoseprotokolle aktivieren',
                 description: 'Schreibt technische Renderer- und WebView-Diagnosen in rotierende lokale Dateien. Standardmäßig deaktiviert.',
@@ -55,6 +65,8 @@
         return {
             group: 'Visual Studio',
             tooltipLabel: 'Show tooltips',
+            suggestionsLabel: 'Show follow-up suggestions',
+            suggestionsDescription: 'Suggest an editable next message after a completed response.',
             tooltipDescription: 'Display explanations when hovering over controls.',
             label: 'Enable diagnostic logs',
             description: 'Write renderer and WebView diagnostics to local rotating files. Disabled by default.',
@@ -146,6 +158,12 @@
         const tooltipRow = document.getElementById('codex-vs-tooltips-toggle');
         if (tooltipRow) tooltipRow.setAttribute('aria-checked', tooltipsEnabled ? 'true' : 'false');
         document.documentElement.classList.toggle('codex-tooltips-disabled', !tooltipsEnabled);
+        const suggestionsRow = document.getElementById('codex-vs-follow-up-suggestions-toggle');
+        if (suggestionsRow) suggestionsRow.setAttribute('aria-checked', suggestionsEnabled ? 'true' : 'false');
+        if (suggestionsMeta && suggestionsMeta.getAttribute('content') !== String(suggestionsEnabled)) {
+            suggestionsMeta.setAttribute('content', String(suggestionsEnabled));
+            window.dispatchEvent(new Event('codex-follow-up-suggestions-changed'));
+        }
     }
 
     function removeSetting() {
@@ -218,6 +236,14 @@
             }
         ));
         group.appendChild(createSwitch(
+            'codex-vs-follow-up-suggestions-toggle', localized.suggestionsLabel, localized.suggestionsDescription, suggestionsEnabled,
+            function () {
+                suggestionsEnabled = !suggestionsEnabled;
+                updateSwitch();
+                post({ type: 'follow-up-suggestions-settings-set', enabled: suggestionsEnabled });
+            }
+        ));
+        group.appendChild(createSwitch(
             'codex-vs-diagnostics-toggle', localized.label, localized.description, enabled,
             function () {
                 enabled = !enabled;
@@ -229,6 +255,7 @@
         anchor.insertAdjacentElement('afterend', section);
         post({ type: 'diagnostic-settings-request' });
         post({ type: 'tooltip-settings-request' });
+        post({ type: 'follow-up-suggestions-settings-request' });
     }
 
     function scheduleMount() {
@@ -262,6 +289,9 @@
         } else if (message.type === 'tooltip-settings-state') {
             tooltipsEnabled = message.enabled !== false;
             updateSwitch();
+        } else if (message.type === 'follow-up-suggestions-settings-state') {
+            suggestionsEnabled = message.enabled !== false;
+            updateSwitch();
         } else if (message.type === 'diagnostic-settings-state' || message.type === 'diagnostic-logging-changed') {
             enabled = message.enabled === true;
             updateSwitch();
@@ -273,4 +303,5 @@
     updateObserverForRoute();
     post({ type: 'diagnostic-settings-request' });
     post({ type: 'tooltip-settings-request' });
+    post({ type: 'follow-up-suggestions-settings-request' });
 })();

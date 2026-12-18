@@ -1127,6 +1127,22 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         }
     }
 
+    public bool FollowUpSuggestionsEnabled
+    {
+        get => Settings.ShowFollowUpSuggestions;
+        set
+        {
+            if (Settings.ShowFollowUpSuggestions == value)
+            {
+                return;
+            }
+
+            Settings.ShowFollowUpSuggestions = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     public bool DiagnosticLoggingEnabled
     {
         get => Settings.EnableDiagnosticLogging;

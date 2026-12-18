@@ -87,6 +87,8 @@ public sealed class LocalizationService
         ["AutoCompactLongConversationsLabel"] = "Automatically compact context when it reaches 85%",
         ["EnableDiagnosticLoggingLabel"] = "Enable diagnostic logs",
         ["ShowTooltipsLabel"] = "Show tooltips",
+        ["ShowFollowUpSuggestionsLabel"] = "Show follow-up suggestions",
+        ["ShowFollowUpSuggestionsDescription"] = "Suggest an editable next message after a completed response.",
         ["ShowTooltipsDescription"] = "Display explanations when hovering over controls.",
         ["EnableDiagnosticLoggingDescription"] = "Write renderer and WebView diagnostics to local rotating files. Disabled by default.",
         ["CompactCurrentConversationButton"] = "Compact current conversation",
@@ -492,6 +494,8 @@ public sealed class LocalizationService
         ["AutoCompactLongConversationsLabel"] = "Compactar o contexto automaticamente quando atingir 85%",
         ["EnableDiagnosticLoggingLabel"] = "Habilitar logs de diagnóstico",
         ["ShowTooltipsLabel"] = "Mostrar dicas",
+        ["ShowFollowUpSuggestionsLabel"] = "Mostrar sugestões de continuidade",
+        ["ShowFollowUpSuggestionsDescription"] = "Sugerir uma próxima mensagem editável após uma resposta concluída.",
         ["ShowTooltipsDescription"] = "Mostrar explicações ao passar o mouse sobre os controles.",
         ["EnableDiagnosticLoggingDescription"] = "Grava diagnósticos técnicos do renderizador e do WebView em arquivos locais rotativos. Desativado por padrão.",
         ["CompactCurrentConversationButton"] = "Compactar conversa atual",
@@ -839,6 +843,8 @@ public sealed class LocalizationService
         ["AutoCompactLongConversationsLabel"] = "Compactar el contexto automáticamente al alcanzar el 85%",
         ["EnableDiagnosticLoggingLabel"] = "Habilitar registros de diagnóstico",
         ["ShowTooltipsLabel"] = "Mostrar información sobre herramientas",
+        ["ShowFollowUpSuggestionsLabel"] = "Mostrar sugerencias de seguimiento",
+        ["ShowFollowUpSuggestionsDescription"] = "Sugerir un próximo mensaje editable tras completar una respuesta.",
         ["ShowTooltipsDescription"] = "Mostrar explicaciones al pasar el cursor sobre los controles.",
         ["EnableDiagnosticLoggingDescription"] = "Guarda diagnósticos técnicos del renderizador y WebView en archivos locales rotativos. Desactivado por defecto.",
         ["CompactCurrentConversationButton"] = "Compactar conversación actual",
@@ -1190,6 +1196,8 @@ public sealed class LocalizationService
         ["AutoCompactLongConversationsLabel"] = "Compacter automatiquement le contexte lorsqu’il atteint 85 %",
         ["EnableDiagnosticLoggingLabel"] = "Activer les journaux de diagnostic",
         ["ShowTooltipsLabel"] = "Afficher les infobulles",
+        ["ShowFollowUpSuggestionsLabel"] = "Afficher les suggestions de suivi",
+        ["ShowFollowUpSuggestionsDescription"] = "Suggérer un prochain message modifiable après une réponse terminée.",
         ["ShowTooltipsDescription"] = "Afficher des explications au survol des commandes.",
         ["EnableDiagnosticLoggingDescription"] = "Enregistre les diagnostics techniques du moteur de rendu et de WebView dans des fichiers locaux rotatifs. Désactivé par défaut.",
         ["CompactCurrentConversationButton"] = "Compacter la conversation actuelle",
@@ -1541,6 +1549,8 @@ public sealed class LocalizationService
         ["AutoCompactLongConversationsLabel"] = "Kontext bei 85 % automatisch komprimieren",
         ["EnableDiagnosticLoggingLabel"] = "Diagnoseprotokolle aktivieren",
         ["ShowTooltipsLabel"] = "Tooltips anzeigen",
+        ["ShowFollowUpSuggestionsLabel"] = "Folgevorschläge anzeigen",
+        ["ShowFollowUpSuggestionsDescription"] = "Nach einer abgeschlossenen Antwort einen bearbeitbaren Nachrichtenvorschlag anzeigen.",
         ["ShowTooltipsDescription"] = "Erklärungen anzeigen, wenn der Mauszeiger über einem Bedienelement steht.",
         ["EnableDiagnosticLoggingDescription"] = "Schreibt technische Renderer- und WebView-Diagnosen in rotierende lokale Dateien. Standardmäßig deaktiviert.",
         ["CompactCurrentConversationButton"] = "Aktuelle Unterhaltung komprimieren",
@@ -1859,6 +1869,8 @@ public sealed class LocalizationService
     public string ReviewDeliveryLabel => Get("ReviewDeliveryLabel");
     public string OpenOnStartupLabel => Get("OpenOnStartupLabel");
     public string AutoCompactLongConversationsLabel => Get("AutoCompactLongConversationsLabel");
+    public string ShowFollowUpSuggestionsLabel => Get("ShowFollowUpSuggestionsLabel");
+    public string ShowFollowUpSuggestionsDescription => Get("ShowFollowUpSuggestionsDescription");
     public string ShowTooltipsLabel => Get("ShowTooltipsLabel");
     public string ShowTooltipsDescription => Get("ShowTooltipsDescription");
     public string EnableDiagnosticLoggingLabel => Get("EnableDiagnosticLoggingLabel");

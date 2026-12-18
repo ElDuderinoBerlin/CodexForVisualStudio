@@ -72,7 +72,8 @@ internal static class CodexOfficialWebViewShell
         CodexVisualStudioTheme theme,
         string? initialRoute = null,
         bool diagnosticLoggingEnabled = false,
-        bool tooltipsEnabled = true)
+        bool tooltipsEnabled = true,
+        bool followUpSuggestionsEnabled = true)
     {
         var indexPath = Path.Combine(resourceRoot, "webview", "index.html");
         var shimPath = Path.Combine(resourceRoot, "codex-acquire-vscode-api-shim.js");
@@ -121,6 +122,9 @@ internal static class CodexOfficialWebViewShell
             + "\">\n"
             + "<meta name=\"codex-tooltips-enabled\" content=\""
             + (tooltipsEnabled ? "true" : "false")
+            + "\">\n"
+            + "<meta name=\"codex-follow-up-suggestions-enabled\" content=\""
+            + (followUpSuggestionsEnabled ? "true" : "false")
             + "\">\n"
             + "<meta name=\"initial-route\" content=\"" + WebUtility.HtmlEncode(NormalizeRoute(initialRoute)) + "\">";
         html = Regex.Replace(

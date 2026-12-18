@@ -221,17 +221,19 @@ test('each reasoning effort receives an explanation, including future runtime ef
 });
 
 
-test('tooltip visibility follows the persisted state and the localized settings switch', () => {
+test('tooltip and suggestion settings follow persisted state and localized switches', () => {
   const script = fs.readFileSync(new URL('../../CodexVsix/UI/CodexWebview/codex-visual-studio-diagnostics.js', import.meta.url), 'utf8');
-  for (const [language, label] of [
-    ['en', 'Show tooltips'], ['de', 'Tooltips anzeigen'], ['pt', 'Mostrar dicas'],
-    ['es', 'Mostrar información sobre herramientas'], ['fr', 'Afficher les infobulles'],
+  for (const [language, label, suggestionsLabel] of [
+    ['en', 'Show tooltips', 'Show follow-up suggestions'], ['de', 'Tooltips anzeigen', 'Folgevorschläge anzeigen'],
+    ['pt', 'Mostrar dicas', 'Mostrar sugestões de continuidade'], ['es', 'Mostrar información sobre herramientas', 'Mostrar sugerencias de seguimiento'],
+    ['fr', 'Afficher les infobulles', 'Afficher les suggestions de suivi'],
   ]) {
     const elements = new Map(), messages = [], classes = new Set(), listeners = {};
     class Element {
       constructor() { this.attributes = {}; this.children = []; }
       set id(value) { elements.set(value, this); }
       setAttribute(key, value) { this.attributes[key] = value; }
+      getAttribute(key) { return this.attributes[key]; }
       append(...children) { this.children.push(...children); }
       appendChild(child) { this.append(child); }
       addEventListener(type, handler) { this[type] = handler; }
@@ -240,10 +242,13 @@ test('tooltip visibility follows the persisted state and the localized settings 
     root.lang = language;
     root.classList = { toggle: (name, state) => state ? classes.add(name) : classes.delete(name) };
     const anchor = { parentElement: root, insertAdjacentElement() {} };
+    const suggestionsMeta = new Element();
+    suggestionsMeta.setAttribute('content', 'true');
     const document = {
       documentElement: root, head: new Element(),
       querySelector: selector => selector.includes('initial-route') ? { getAttribute: () => '/settings' } :
-        selector.includes('codex-tooltips-enabled') ? { getAttribute: () => 'false' } : null,
+        selector.includes('codex-tooltips-enabled') ? { getAttribute: () => 'false' } :
+        selector.includes('codex-follow-up-suggestions-enabled') ? suggestionsMeta : null,
       getElementById: id => elements.get(id),
       createElement: () => new Element(),
       querySelectorAll: () => [{ textContent: 'Composer', closest: () => anchor }],
@@ -251,9 +256,13 @@ test('tooltip visibility follows the persisted state and the localized settings 
     const window = {
       acquireVsCodeApi: () => ({ postMessage: message => messages.push(message) }),
       addEventListener: (type, handler) => { listeners[type] = handler; },
+      removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; },
+      dispatchEvent: event => listeners[event.type]?.(event),
       requestAnimationFrame: callback => callback(),
     };
-    vm.runInNewContext(script, { document, window, navigator: { language }, MutationObserver: class { observe() {} } });
+    const context = vm.createContext({ document, window, navigator: { language }, MutationObserver: class { observe() {} }, Event: class { constructor(type) { this.type = type; } } });
+    vm.runInContext(script, context);
+    vm.runInContext(source('codex-workbench-follow-up-suggestions.js').replace(/^export /gm, ''), context);
     const row = elements.get('codex-vs-tooltips-toggle');
     assert.equal(row.attributes['aria-label'], label);
     assert.equal(row.attributes['aria-checked'], 'false');
@@ -264,6 +273,23 @@ test('tooltip visibility follows the persisted state and the localized settings 
     assert.ok(messages.some(message => message.type === 'tooltip-settings-set' && message.enabled === true));
     listeners['codex-host-message']({ detail: { type: 'tooltip-settings-state', enabled: false } });
     assert.ok(classes.has('codex-tooltips-disabled'));
+
+    const suggestions = elements.get('codex-vs-follow-up-suggestions-toggle');
+    assert.equal(suggestions.attributes['aria-label'], suggestionsLabel);
+    assert.equal(suggestions.attributes['aria-checked'], 'true');
+    assert.equal(context.getFollowUpSuggestionsEnabled(), true);
+    let updates = 0;
+    const unsubscribe = context.subscribeFollowUpSuggestions(() => updates++);
+    suggestions.click();
+    assert.equal(suggestions.attributes['aria-checked'], 'false');
+    assert.equal(context.getFollowUpSuggestionsEnabled(), false);
+    assert.equal(updates, 1);
+    assert.ok(messages.some(message => message.type === 'follow-up-suggestions-settings-set' && message.enabled === false));
+    listeners['codex-host-message']({ detail: { type: 'follow-up-suggestions-settings-state', enabled: true } });
+    assert.equal(suggestions.attributes['aria-checked'], 'true');
+    assert.equal(context.getFollowUpSuggestionsEnabled(), true);
+    assert.equal(updates, 2);
+    unsubscribe();
   }
 });
 
@@ -324,6 +350,7 @@ test('follow-up suggestions use explicit next steps and review files from the co
   assert.equal(buildFollowUpSuggestion([{ ...completed, status: 'in_progress' }], 'de-DE'), null);
   assert.equal(buildFollowUpSuggestion([completed, { status: 'interrupted', items: [] }], 'de-DE'), null);
   assert.equal(buildFollowUpSuggestion([], 'de-DE'), null);
+  assert.equal(buildFollowUpSuggestion([completed, { turnId: null, status: 'completed', items: [] }], 'de-DE').turnId, 'turn-3');
   assert.equal(buildFollowUpSuggestion([{ ...completed, error: 'failed' }], 'de-DE'), null);
 });
 
@@ -354,5 +381,8 @@ test('follow-up suggestions and acceptance support every extension language with
   assert.match(composer, /workbenchShowSuggestion\?workbenchSuggestion\.text:T\?\?Km/);
   assert.match(composer, /X\.setText\(workbenchSuggestion\.text\),setWorkbenchDismissed\(workbenchSuggestionKey\),X\.focus\(\)/);
   assert.match(composer, /canAcceptFollowUpSuggestion\(e,X\)/);
-  assert.match(composer, /workbenchComposerEmpty&&T==null/);
+  assert.match(composer, /workbenchComposerEmpty&&!na&&!ni&&!Vt/);
+  assert.match(composer, /workbenchSuggestionsEnabled=\(0,Z\.useSyncExternalStore\)\(subscribeFollowUpSuggestions,getFollowUpSuggestionsEnabled,getFollowUpSuggestionsEnabled\)/);
+  assert.match(composer, /!workbenchSuggestionsEnabled\|\|K==null/);
+  assert.match(composer, /Zc=!workbenchShowSuggestion&&M_/);
 });

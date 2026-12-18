@@ -45,6 +45,19 @@ public sealed class LocalizationServiceTests
         Assert.False(string.IsNullOrWhiteSpace(localization.ImplementWithCodexInstruction));
     }
 
+    [Theory]
+    [InlineData("en-US", "Show follow-up suggestions")]
+    [InlineData("pt-BR", "Mostrar sugestões de continuidade")]
+    [InlineData("es-ES", "Mostrar sugerencias de seguimiento")]
+    [InlineData("fr-FR", "Afficher les suggestions de suivi")]
+    [InlineData("de-DE", "Folgevorschläge anzeigen")]
+    public void FollowUpSuggestionsSettingsRespectTheLanguageOverride(string language, string expectedLabel)
+    {
+        var localization = new LocalizationService(language);
+        Assert.Equal(expectedLabel, localization.ShowFollowUpSuggestionsLabel);
+        Assert.False(string.IsNullOrWhiteSpace(localization.ShowFollowUpSuggestionsDescription));
+    }
+
     [Fact]
     public void ReasoningOptionsKeepXHighMaxAndUltraAsDistinctValues()
     {

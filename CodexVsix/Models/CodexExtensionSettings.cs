@@ -41,4 +41,6 @@ public sealed class CodexExtensionSettings
     public bool EnableDiagnosticLogging { get; set; } = false;
 
     public bool ShowTooltips { get; set; } = true;
+
+    public bool ShowFollowUpSuggestions { get; set; } = true;
 }

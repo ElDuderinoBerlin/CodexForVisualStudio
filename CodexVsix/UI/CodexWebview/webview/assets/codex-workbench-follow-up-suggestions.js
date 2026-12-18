@@ -99,7 +99,12 @@ function getUserText(turn) {
 }
 
 export function buildFollowUpSuggestion(turns, locale) {
-    const turn = Array.isArray(turns) ? turns[turns.length - 1] : null;
+    if (!Array.isArray(turns)) return null;
+    // The conversation store can append an empty completed placeholder during hydration.
+    let index = turns.length - 1;
+    while (index >= 0 && turns[index]?.status === 'completed' &&
+        !turns[index].turnId && turns[index].items?.length === 0) index--;
+    const turn = turns[index];
     if (turn?.status !== 'completed' || turn.error || !Array.isArray(turn.items)) return null;
 
     const messages = turn.items.filter(item => item?.type === 'agentMessage' && typeof item.text === 'string');
@@ -132,4 +137,13 @@ export function canAcceptFollowUpSuggestion(event, composer) {
         event.isComposing || event.defaultPrevented || !composer.view.hasFocus()) return false;
     const { doc } = composer.view.state;
     return doc.childCount === 1 && doc.firstChild?.content.size === 0;
+}
+
+export function getFollowUpSuggestionsEnabled() {
+    return document.querySelector('meta[name="codex-follow-up-suggestions-enabled"]')?.getAttribute('content') !== 'false';
+}
+
+export function subscribeFollowUpSuggestions(onChange) {
+    window.addEventListener('codex-follow-up-suggestions-changed', onChange);
+    return () => window.removeEventListener('codex-follow-up-suggestions-changed', onChange);
 }

@@ -196,6 +196,18 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 PostTooltipSettingsState();
                 return;
 
+            case "follow-up-suggestions-settings-request":
+                PostFollowUpSuggestionsSettingsState();
+                return;
+
+            case "follow-up-suggestions-settings-set":
+                if (message["enabled"]?.Type == JTokenType.Boolean)
+                {
+                    _viewModel.FollowUpSuggestionsEnabled = message["enabled"]!.Value<bool>();
+                }
+                PostFollowUpSuggestionsSettingsState();
+                return;
+
             case "diagnostic-settings-request":
                 PostDiagnosticLoggingState();
                 return;
@@ -397,6 +409,15 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         {
             ["type"] = "tooltip-settings-state",
             ["enabled"] = _viewModel.TooltipsEnabled
+        });
+    }
+
+    private void PostFollowUpSuggestionsSettingsState()
+    {
+        Post(new JObject
+        {
+            ["type"] = "follow-up-suggestions-settings-state",
+            ["enabled"] = _viewModel.FollowUpSuggestionsEnabled
         });
     }
 

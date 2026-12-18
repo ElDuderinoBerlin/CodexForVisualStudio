@@ -1178,6 +1178,20 @@
                                 </ToggleButton>
                                 <ToggleButton Margin="-8,0,-8,12"
                                               Style="{StaticResource SettingsSwitchStyle}"
+                                              AutomationProperties.Name="{Binding Localization.ShowFollowUpSuggestionsLabel}"
+                                              IsChecked="{Binding FollowUpSuggestionsEnabled, UpdateSourceTrigger=PropertyChanged}">
+                                    <StackPanel>
+                                        <TextBlock Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Text="{Binding Localization.ShowFollowUpSuggestionsLabel}" />
+                                        <TextBlock Margin="0,3,0,0"
+                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   FontSize="11"
+                                                   Text="{Binding Localization.ShowFollowUpSuggestionsDescription}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Margin="-8,0,-8,12"
+                                              Style="{StaticResource SettingsSwitchStyle}"
                                               AutomationProperties.Name="{Binding Localization.EnableDiagnosticLoggingLabel}"
                                               IsChecked="{Binding DiagnosticLoggingEnabled, UpdateSourceTrigger=PropertyChanged}">
                                     <StackPanel>
@@ -2923,6 +2937,20 @@
                                                            Foreground="{StaticResource TextMutedBrush}"
                                                            FontSize="11"
                                                            Text="{Binding Localization.ShowTooltipsDescription}"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Margin="-8,10,-8,0"
+                                                      Style="{StaticResource SettingsSwitchStyle}"
+                                                      AutomationProperties.Name="{Binding Localization.ShowFollowUpSuggestionsLabel}"
+                                                      IsChecked="{Binding FollowUpSuggestionsEnabled, UpdateSourceTrigger=PropertyChanged}">
+                                            <StackPanel>
+                                                <TextBlock Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Text="{Binding Localization.ShowFollowUpSuggestionsLabel}" />
+                                                <TextBlock Margin="0,3,0,0"
+                                                           Foreground="{StaticResource TextMutedBrush}"
+                                                           FontSize="11"
+                                                           Text="{Binding Localization.ShowFollowUpSuggestionsDescription}"
                                                            TextWrapping="Wrap" />
                                             </StackPanel>
                                         </ToggleButton>

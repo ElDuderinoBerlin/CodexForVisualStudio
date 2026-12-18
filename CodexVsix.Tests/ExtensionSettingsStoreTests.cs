@@ -43,6 +43,28 @@ public sealed class ExtensionSettingsStoreTests
     }
 
     [Fact]
+    public void FollowUpSuggestionsDefaultToEnabledAndPersistAcrossLoads()
+    {
+        using var temp = new TemporaryDirectory();
+        var file = Path.Combine(temp.Path, "settings.json");
+        var store = new ExtensionSettingsStore(file);
+        File.WriteAllText(file, "{}");
+
+        var settings = store.Load();
+        Assert.True(settings.ShowFollowUpSuggestions);
+
+        settings.ShowFollowUpSuggestions = false;
+        store.Save(settings);
+        var reloaded = store.Load();
+        Assert.False(reloaded.ShowFollowUpSuggestions);
+        Assert.True(reloaded.ShowTooltips);
+
+        reloaded.ShowFollowUpSuggestions = true;
+        store.Save(reloaded);
+        Assert.True(store.Load().ShowFollowUpSuggestions);
+    }
+
+    [Fact]
     public void SensitiveValuesAreProtectedAndRoundTripForCurrentWindowsUser()
     {
         using var temp = new TemporaryDirectory();
