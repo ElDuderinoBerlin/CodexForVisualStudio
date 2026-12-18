@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using CodexVsix.Services;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CodexVsix.Tests;
+
+public sealed class CodexAiFollowUpSuggestionTests
+{
+    [Fact]
+    public void PromptIsBoundedAndUsesConversationLanguage()
+    {
+        var prompt = CodexAiFollowUpSuggestion.BuildPrompt(new JObject
+        {
+            ["language"] = "de",
+            ["userText"] = new string('u', 3000),
+            ["assistantText"] = new string('a', 7000) + "Review next phase.",
+            ["files"] = new JArray(Enumerable.Range(0, 20).Select(i => "File" + i + ".cs"))
+        });
+
+        Assert.NotNull(prompt);
+        Assert.Contains("Use German", prompt);
+        Assert.Contains("Review next phase.", prompt);
+        Assert.Contains("File7.cs", prompt);
+        Assert.DoesNotContain("File8.cs", prompt);
+        Assert.DoesNotContain(new string('u', 2401), prompt);
+        Assert.DoesNotContain(new string('a', 6401), prompt);
+        Assert.Null(CodexAiFollowUpSuggestion.BuildPrompt(new JObject()));
+    }
+
+    [Fact]
+    public void ArgumentsUseTheSelectedModelInAnEphemeralReadOnlyInvocation()
+    {
+        var arguments = CodexAppServerCommandLine.SplitArguments(
+            CodexAiFollowUpSuggestion.CreateArguments("gpt-6.2-sol")).ToArray();
+
+        Assert.Contains("--ephemeral", arguments);
+        Assert.Contains("--ignore-user-config", arguments);
+        Assert.Contains("read-only", arguments);
+        Assert.Contains("shell_tool", arguments);
+        Assert.Contains("hooks", arguments);
+        Assert.Contains("plugins", arguments);
+        Assert.Contains("gpt-6.2-sol", arguments);
+        Assert.Equal("-", arguments.Last());
+        Assert.Throws<ArgumentException>(() => CodexAiFollowUpSuggestion.CreateArguments("model & command"));
+    }
+
+    [Fact]
+    public void IsolatedInferenceDoesNotSwitchAnAlternateProvider()
+    {
+        Assert.True(CodexAiFollowUpSuggestion.UsesBuiltInProvider(
+            new JObject { ["config"] = new JObject { ["model_provider"] = "openai" } }, null));
+        Assert.False(CodexAiFollowUpSuggestion.UsesBuiltInProvider(
+            new JObject { ["config"] = new JObject { ["model_provider"] = "custom" } }, null));
+        Assert.False(CodexAiFollowUpSuggestion.UsesBuiltInProvider(
+            new JObject { ["config"] = new JObject { ["openai_base_url"] = "https://other.example" } }, null));
+        Assert.False(CodexAiFollowUpSuggestion.UsesBuiltInProvider(
+            new JObject { ["config"] = new JObject() }, "custom"));
+        Assert.False(CodexAiFollowUpSuggestion.UsesBuiltInProvider(null, null));
+    }
+
+    [Fact]
+    public void ResponseIsPlainBoundedText()
+    {
+        Assert.Equal("Prüfe Phase 4.", CodexAiFollowUpSuggestion.NormalizeResponse("  Prüfe\nPhase 4.  "));
+        Assert.Null(CodexAiFollowUpSuggestion.NormalizeResponse(new string('a', 321)));
+        Assert.Null(CodexAiFollowUpSuggestion.NormalizeResponse(""));
+    }
+}

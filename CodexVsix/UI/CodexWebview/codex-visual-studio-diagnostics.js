@@ -9,6 +9,8 @@
     let tooltipsEnabled = document.querySelector('meta[name="codex-tooltips-enabled"]')?.getAttribute('content') !== 'false';
     const suggestionsMeta = document.querySelector('meta[name="codex-follow-up-suggestions-enabled"]');
     let suggestionsEnabled = suggestionsMeta?.getAttribute('content') !== 'false';
+    const aiSuggestionsMeta = document.querySelector('meta[name="codex-ai-follow-up-suggestions-enabled"]');
+    let aiSuggestionsEnabled = aiSuggestionsMeta?.getAttribute('content') !== 'false';
     let mountScheduled = false;
     let observer = null;
 
@@ -20,6 +22,8 @@
                 label: 'Habilitar logs de diagnóstico',
                 tooltipLabel: 'Mostrar dicas',
                 suggestionsLabel: 'Mostrar sugestões de continuidade',
+                aiSuggestionsLabel: 'Usar IA para sugestões de continuidade',
+                aiSuggestionsDescription: 'Gerar sugestões com o modelo Codex selecionado. Usa solicitações adicionais ao modelo.',
                 suggestionsDescription: 'Sugerir uma próxima mensagem editável após uma resposta concluída.',
                 tooltipDescription: 'Mostrar explicações ao passar o mouse sobre os controles.',
                 description: 'Grava diagnósticos técnicos do renderizador e do WebView em arquivos locais rotativos. Desativado por padrão.',
@@ -32,6 +36,8 @@
                 label: 'Habilitar registros de diagnóstico',
                 tooltipLabel: 'Mostrar información sobre herramientas',
                 suggestionsLabel: 'Mostrar sugerencias de seguimiento',
+                aiSuggestionsLabel: 'Usar IA para sugerencias de seguimiento',
+                aiSuggestionsDescription: 'Generar sugerencias con el modelo Codex seleccionado. Usa solicitudes adicionales al modelo.',
                 suggestionsDescription: 'Sugerir un próximo mensaje editable tras completar una respuesta.',
                 tooltipDescription: 'Mostrar explicaciones al pasar el cursor sobre los controles.',
                 description: 'Guarda diagnósticos técnicos del renderizador y WebView en archivos locales rotativos. Desactivado por defecto.',
@@ -43,6 +49,8 @@
                 group: 'Visual Studio',
                 tooltipLabel: 'Afficher les infobulles',
                 suggestionsLabel: 'Afficher les suggestions de suivi',
+                aiSuggestionsLabel: 'Utiliser l’IA pour les suggestions de suivi',
+                aiSuggestionsDescription: 'Générer des suggestions avec le modèle Codex sélectionné. Utilise des requêtes supplémentaires au modèle.',
                 suggestionsDescription: 'Suggérer un prochain message modifiable après une réponse terminée.',
                 tooltipDescription: 'Afficher des explications au survol des commandes.',
                 label: 'Activer les journaux de diagnostic',
@@ -55,6 +63,8 @@
                 group: 'Visual Studio',
                 tooltipLabel: 'Tooltips anzeigen',
                 suggestionsLabel: 'Folgevorschläge anzeigen',
+                aiSuggestionsLabel: 'KI für Folgevorschläge verwenden',
+                aiSuggestionsDescription: 'Vorschläge mit dem ausgewählten Codex-Modell erzeugen. Verwendet zusätzliche Modellanfragen.',
                 suggestionsDescription: 'Nach einer abgeschlossenen Antwort einen bearbeitbaren Nachrichtenvorschlag anzeigen.',
                 tooltipDescription: 'Erklärungen anzeigen, wenn der Mauszeiger über einem Bedienelement steht.',
                 label: 'Diagnoseprotokolle aktivieren',
@@ -66,6 +76,8 @@
             group: 'Visual Studio',
             tooltipLabel: 'Show tooltips',
             suggestionsLabel: 'Show follow-up suggestions',
+            aiSuggestionsLabel: 'Use AI for follow-up suggestions',
+            aiSuggestionsDescription: 'Generate suggestions with the selected Codex model. Uses additional model requests.',
             suggestionsDescription: 'Suggest an editable next message after a completed response.',
             tooltipDescription: 'Display explanations when hovering over controls.',
             label: 'Enable diagnostic logs',
@@ -164,6 +176,12 @@
             suggestionsMeta.setAttribute('content', String(suggestionsEnabled));
             window.dispatchEvent(new Event('codex-follow-up-suggestions-changed'));
         }
+        const aiRow = document.getElementById('codex-vs-ai-follow-up-suggestions-toggle');
+        if (aiRow) aiRow.setAttribute('aria-checked', aiSuggestionsEnabled ? 'true' : 'false');
+        if (aiSuggestionsMeta && aiSuggestionsMeta.getAttribute('content') !== String(aiSuggestionsEnabled)) {
+            aiSuggestionsMeta.setAttribute('content', String(aiSuggestionsEnabled));
+            window.dispatchEvent(new Event('codex-follow-up-suggestions-changed'));
+        }
     }
 
     function removeSetting() {
@@ -244,6 +262,14 @@
             }
         ));
         group.appendChild(createSwitch(
+            'codex-vs-ai-follow-up-suggestions-toggle', localized.aiSuggestionsLabel, localized.aiSuggestionsDescription, aiSuggestionsEnabled,
+            function () {
+                aiSuggestionsEnabled = !aiSuggestionsEnabled;
+                updateSwitch();
+                post({ type: 'ai-follow-up-suggestions-settings-set', enabled: aiSuggestionsEnabled });
+            }
+        ));
+        group.appendChild(createSwitch(
             'codex-vs-diagnostics-toggle', localized.label, localized.description, enabled,
             function () {
                 enabled = !enabled;
@@ -256,6 +282,7 @@
         post({ type: 'diagnostic-settings-request' });
         post({ type: 'tooltip-settings-request' });
         post({ type: 'follow-up-suggestions-settings-request' });
+        post({ type: 'ai-follow-up-suggestions-settings-request' });
     }
 
     function scheduleMount() {
@@ -292,6 +319,9 @@
         } else if (message.type === 'follow-up-suggestions-settings-state') {
             suggestionsEnabled = message.enabled !== false;
             updateSwitch();
+        } else if (message.type === 'ai-follow-up-suggestions-settings-state') {
+            aiSuggestionsEnabled = message.enabled !== false;
+            updateSwitch();
         } else if (message.type === 'diagnostic-settings-state' || message.type === 'diagnostic-logging-changed') {
             enabled = message.enabled === true;
             updateSwitch();
@@ -304,4 +334,5 @@
     post({ type: 'diagnostic-settings-request' });
     post({ type: 'tooltip-settings-request' });
     post({ type: 'follow-up-suggestions-settings-request' });
+    post({ type: 'ai-follow-up-suggestions-settings-request' });
 })();

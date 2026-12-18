@@ -10,6 +10,9 @@ $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $root = Join-Path $temp ('codex-app-server-check-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $process = $null
+$suggestionProcess = $null
+$cancelledSuggestionProcess = $null
+$suggestionChild = $null
 $fixtureProcesses = @()
 
 function Read-LineWithTimeout([IO.StreamReader]$Stream) {
@@ -72,8 +75,75 @@ while ($line = [Console]::ReadLine()) {
         if (!$fixtureProcess.WaitForExit(3000)) { throw 'Closing host stdin left part of the app-server process tree running.' }
     }
     Write-Output 'APP_SERVER_WORKER_TEST=PASS'
+
+    $suggestionFixture = Join-Path $root 'simulated suggestion.ps1'
+    @'
+param([string]$PidFile)
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$promptText = [Console]::In.ReadToEnd()
+if ($PidFile) {
+    [IO.File]::WriteAllText($PidFile, [string]$PID)
+    Start-Sleep -Seconds 30
+}
+[Console]::WriteLine((@{type='item.completed'; item=@{type='reasoning'; text='not the suggestion'}} | ConvertTo-Json -Compress))
+[Console]::WriteLine((@{type='item.completed'; item=@{type='agent_message'; text=$promptText}} | ConvertTo-Json -Compress))
+'@ | Set-Content -LiteralPath $suggestionFixture -Encoding ascii
+    $suggestionStart = [Diagnostics.ProcessStartInfo]::new($worker, 'follow-up-suggestion')
+    $suggestionStart.WorkingDirectory = $root
+    $suggestionStart.CreateNoWindow = $true
+    $suggestionStart.UseShellExecute = $false
+    $suggestionStart.RedirectStandardInput = $true
+    $suggestionStart.RedirectStandardOutput = $true
+    $suggestionStart.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $suggestionProcess = [Diagnostics.Process]::Start($suggestionStart)
+    $suggestionProcess.StandardInput.WriteLine((@{
+        fileName = $shell
+        arguments = '-NoProfile -File "' + $suggestionFixture + '"'
+        prompt = $marker
+        environment = @{}
+    } | ConvertTo-Json -Compress -EscapeHandling EscapeNonAscii))
+    $suggestion = Read-LineWithTimeout $suggestionProcess.StandardOutput | ConvertFrom-Json
+    if ($suggestion -cne $marker -or !$suggestionProcess.WaitForExit(8000) -or $suggestionProcess.ExitCode -ne 0) {
+        throw 'The worker did not return the final AI suggestion with intact UTF-8 prompt text.'
+    }
+    Write-Output 'FOLLOW_UP_SUGGESTION_WORKER_TEST=PASS'
+
+    $pidFile = Join-Path $root 'suggestion-child.pid'
+    $cancelledSuggestionProcess = [Diagnostics.Process]::Start($suggestionStart)
+    $cancelledSuggestionProcess.StandardInput.WriteLine((@{
+        fileName = $shell
+        arguments = '-NoProfile -File "' + $suggestionFixture + '" -PidFile "' + $pidFile + '"'
+        prompt = 'cancel this fixture'
+        environment = @{}
+    } | ConvertTo-Json -Compress))
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    while (!(Test-Path -LiteralPath $pidFile) -and [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 50
+    }
+    if (!(Test-Path -LiteralPath $pidFile)) { throw 'The cancellable suggestion fixture did not start.' }
+    $suggestionChild = Get-Process -Id ([int](Get-Content -LiteralPath $pidFile -Raw))
+    $cancelledSuggestionProcess.StandardInput.Close()
+    if (!$cancelledSuggestionProcess.WaitForExit(8000) -or !$suggestionChild.WaitForExit(3000)) {
+        throw 'Cancelling the suggestion left its CLI process running.'
+    }
+    Write-Output 'FOLLOW_UP_SUGGESTION_CANCELLATION_TEST=PASS'
 }
 finally {
+    if ($cancelledSuggestionProcess) {
+        $cancelledSuggestionProcess.StandardInput.Close()
+        if (!$cancelledSuggestionProcess.WaitForExit(8000)) { $cancelledSuggestionProcess.Kill() }
+        $cancelledSuggestionProcess.Dispose()
+    }
+    if ($suggestionChild) {
+        if (!$suggestionChild.HasExited) { $suggestionChild.Kill() }
+        $suggestionChild.Dispose()
+    }
+    if ($suggestionProcess) {
+        $suggestionProcess.StandardInput.Close()
+        if (!$suggestionProcess.WaitForExit(8000)) { $suggestionProcess.Kill() }
+        $suggestionProcess.Dispose()
+    }
     if ($process) {
         $process.StandardInput.Close()
         if (!$process.WaitForExit(8000)) { $process.Kill() }

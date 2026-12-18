@@ -52,11 +52,14 @@ public sealed class ExtensionSettingsStoreTests
 
         var settings = store.Load();
         Assert.True(settings.ShowFollowUpSuggestions);
+        Assert.True(settings.UseAiFollowUpSuggestions);
 
         settings.ShowFollowUpSuggestions = false;
+        settings.UseAiFollowUpSuggestions = false;
         store.Save(settings);
         var reloaded = store.Load();
         Assert.False(reloaded.ShowFollowUpSuggestions);
+        Assert.False(reloaded.UseAiFollowUpSuggestions);
         Assert.True(reloaded.ShowTooltips);
 
         reloaded.ShowFollowUpSuggestions = true;

@@ -319,7 +319,8 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
                 _currentRoute,
                 _viewModel.Settings.EnableDiagnosticLogging,
                 _viewModel.TooltipsEnabled,
-                _viewModel.FollowUpSuggestionsEnabled);
+                _viewModel.FollowUpSuggestionsEnabled,
+                _viewModel.AiFollowUpSuggestionsEnabled);
             File.WriteAllText(shellPath, html);
 
             webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -965,6 +966,14 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
             {
                 ["type"] = "follow-up-suggestions-settings-state",
                 ["enabled"] = _viewModel.FollowUpSuggestionsEnabled
+            });
+        }
+        else if (e.PropertyName == nameof(CodexToolWindowViewModel.AiFollowUpSuggestionsEnabled))
+        {
+            PostMessage(new JObject
+            {
+                ["type"] = "ai-follow-up-suggestions-settings-state",
+                ["enabled"] = _viewModel.AiFollowUpSuggestionsEnabled
             });
         }
     }

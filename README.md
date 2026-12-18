@@ -22,7 +22,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
-- **Contextual follow-up suggestions.** Automatically display a proposed next step as semi-transparent grey text after a completed response. Accept with **Tab** and edit it before sending.
+- **Contextual follow-up suggestions.** Automatically display a proposed next step as semi-transparent grey text after a completed response. Accept with **Tab** and edit it before sending. The selected Codex model can generate a context-aware suggestion.
 
 - **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.
 - **Context usage.** Hover over or focus the context indicator next to the model selector to see live context window statistics.
@@ -30,7 +30,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 - **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn, including when the app server confirms that **Stop** interrupted it. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
 - **Review individual blocks.** When a file has several separate changes, choose a block by line number and use **Keep**, **Undo**, or **Redo** for that block. Undo and Redo verify the block at its expected location before applying it.
 - **Attach text with a preview.** Choose **View → Attach Text File to Codex** for TXT, LOG, Markdown, JSON, or CSV. Review up to the first 128 Ki characters and add the whole file or a selection of up to 16 Ki characters to the current chat draft. The content is sent when you submit the draft.
-- **Separate .NET 11 process.** The bundled worker starts and supervises the local Codex App Server, relays JSON-RPC messages and errors over local standard streams, and stops the process tree when the host closes the input stream. A separate invocation of the same worker creates Git snapshots using a temporary index and object store.
+- **Separate .NET 11 process.** The bundled worker starts and supervises the local Codex App Server, relays JSON-RPC messages and errors over local standard streams, and stops the process tree when the host closes the input stream. A separate invocation of the same worker creates Git snapshots using a temporary index and object store. Another isolated invocation supervises AI follow-up suggestion requests.
 - **Runtime diagnostics.** Open **View → Codex Runtime Diagnostics** to see the VSIX and worker versions, the active worker PID, the CLI path, and the most recent startup failure.
 - **Less work for large changes.** The diff viewer loads the selected file on demand and coalesces live updates. Git review search fetches patches for multiple files in a single call. The `@` search retains only the best 30 matches as it scans.
 - **More responsive chat.** Local history loads in batches. Identical WebView settings leave the settings file untouched. The classic image picker prepares attachments in the background and reuses their data if the files remain unchanged before sending.
@@ -72,7 +72,8 @@ The VSSDK host manages the WebView, editor context, native diff view, and approv
 ### Follow-up suggestions
 
 - A suggestion appears automatically while the chat composer is empty. Press **Tab** to insert the proposed text, or start typing to enter your own message.
-- Suggestions are derived locally from the completed conversation and edited files in English, German, French, Spanish, or Portuguese, without extra model requests.
+- AI suggestions use a bounded conversation excerpt and the selected Codex model in an ephemeral, read-only CLI invocation. Local suggestions remain available immediately and serve as the fallback when the model is unavailable or a custom provider or profile is active. The AI request uses the built-in Codex provider and existing CLI authentication.
+- **Settings → General → Visual Studio → Use AI for follow-up suggestions** is enabled by default and can be disabled to avoid additional model requests. Suggestions support English, German, French, Spanish, and Portuguese.
 - **Settings → General → Visual Studio → Show follow-up suggestions** controls visibility. It is enabled by default and the preference is saved.
 
 The fork has its own VSIX identity as of 1.3.12. Visual Studio lists it as a new extension. If you have 1.3.11 or an earlier build under the original identity, disable that entry before switching to the fork.

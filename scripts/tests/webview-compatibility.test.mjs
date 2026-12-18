@@ -223,10 +223,10 @@ test('each reasoning effort receives an explanation, including future runtime ef
 
 test('tooltip and suggestion settings follow persisted state and localized switches', () => {
   const script = fs.readFileSync(new URL('../../CodexVsix/UI/CodexWebview/codex-visual-studio-diagnostics.js', import.meta.url), 'utf8');
-  for (const [language, label, suggestionsLabel] of [
-    ['en', 'Show tooltips', 'Show follow-up suggestions'], ['de', 'Tooltips anzeigen', 'Folgevorschläge anzeigen'],
-    ['pt', 'Mostrar dicas', 'Mostrar sugestões de continuidade'], ['es', 'Mostrar información sobre herramientas', 'Mostrar sugerencias de seguimiento'],
-    ['fr', 'Afficher les infobulles', 'Afficher les suggestions de suivi'],
+  for (const [language, label, suggestionsLabel, aiLabel] of [
+    ['en', 'Show tooltips', 'Show follow-up suggestions', 'Use AI for follow-up suggestions'], ['de', 'Tooltips anzeigen', 'Folgevorschläge anzeigen', 'KI für Folgevorschläge verwenden'],
+    ['pt', 'Mostrar dicas', 'Mostrar sugestões de continuidade', 'Usar IA para sugestões de continuidade'], ['es', 'Mostrar información sobre herramientas', 'Mostrar sugerencias de seguimiento', 'Usar IA para sugerencias de seguimiento'],
+    ['fr', 'Afficher les infobulles', 'Afficher les suggestions de suivi', 'Utiliser l’IA pour les suggestions de suivi'],
   ]) {
     const elements = new Map(), messages = [], classes = new Set(), listeners = {};
     class Element {
@@ -244,11 +244,14 @@ test('tooltip and suggestion settings follow persisted state and localized switc
     const anchor = { parentElement: root, insertAdjacentElement() {} };
     const suggestionsMeta = new Element();
     suggestionsMeta.setAttribute('content', 'true');
+    const aiSuggestionsMeta = new Element();
+    aiSuggestionsMeta.setAttribute('content', 'true');
     const document = {
       documentElement: root, head: new Element(),
       querySelector: selector => selector.includes('initial-route') ? { getAttribute: () => '/settings' } :
         selector.includes('codex-tooltips-enabled') ? { getAttribute: () => 'false' } :
-        selector.includes('codex-follow-up-suggestions-enabled') ? suggestionsMeta : null,
+        selector.includes('codex-follow-up-suggestions-enabled') ? suggestionsMeta :
+        selector.includes('codex-ai-follow-up-suggestions-enabled') ? aiSuggestionsMeta : null,
       getElementById: id => elements.get(id),
       createElement: () => new Element(),
       querySelectorAll: () => [{ textContent: 'Composer', closest: () => anchor }],
@@ -289,6 +292,17 @@ test('tooltip and suggestion settings follow persisted state and localized switc
     assert.equal(suggestions.attributes['aria-checked'], 'true');
     assert.equal(context.getFollowUpSuggestionsEnabled(), true);
     assert.equal(updates, 2);
+    const aiRow = elements.get('codex-vs-ai-follow-up-suggestions-toggle');
+    assert.equal(aiRow.attributes['aria-label'], aiLabel);
+    assert.equal(context.getAiFollowUpSuggestionsEnabled(), true);
+    aiRow.click();
+    assert.equal(context.getAiFollowUpSuggestionsEnabled(), false);
+    assert.equal(context.getFollowUpSuggestionsEnabled(), true);
+    assert.equal(updates, 3);
+    assert.ok(messages.some(message => message.type === 'ai-follow-up-suggestions-settings-set' && message.enabled === false));
+    listeners['codex-host-message']({ detail: { type: 'ai-follow-up-suggestions-settings-state', enabled: true } });
+    assert.equal(context.getAiFollowUpSuggestionsEnabled(), true);
+    assert.equal(updates, 4);
     unsubscribe();
   }
 });
@@ -341,6 +355,9 @@ test('follow-up suggestions use explicit next steps and review files from the co
   };
   const draft = buildFollowUpSuggestion([completed], 'en-US');
   assert.match(draft.text, /Prüfe die Restmenge in Phase 4/);
+  assert.equal(draft.request.language, 'de');
+  assert.equal(draft.request.turnId, 'turn-3');
+  assert.deepEqual(draft.request.files, ['Code-Review-Solution.md']);
   assert.match(draft.ariaLabel, /^Use suggestion \(Tab\)/);
   const review = buildFollowUpSuggestion([{ ...completed, items: completed.items.map(item => item.type === 'agentMessage' ?
     { ...item, text: 'Die Prüfungen wurden im Code-Review-Solution.md dokumentiert.' } : item) }], 'de-DE');
@@ -387,4 +404,20 @@ test('follow-up suggestions and acceptance support every extension language with
   assert.doesNotMatch(composer, /workbenchDismissed|workbenchSuggestionKey|workbenchSuggestion\.useLabel|workbenchSuggestion\.dismissLabel/);
   const css = source('anchored-autocomplete-overlay-BuS6Xjko.css');
   assert.match(css, /\.codex-workbench-followup-suggestion \.ProseMirror \.placeholder:after\s*\{[^}]*opacity: \.5/);
+});
+
+
+test('generated suggestions are cached per conversation turn and remain optional', async () => {
+  const { getCachedAiSuggestion, storeAiSuggestion } = await import(new URL('codex-workbench-follow-up-suggestions.js', assets));
+  assert.equal(getCachedAiSuggestion('thread:test-model:turn1'), undefined);
+  storeAiSuggestion('thread:test-model:turn1', 'Continue with the next step.');
+  assert.equal(getCachedAiSuggestion('thread:test-model:turn1'), 'Continue with the next step.');
+  assert.equal(getCachedAiSuggestion('thread:test-model:turn2'), undefined);
+  storeAiSuggestion('thread:test-model:turn2', null);
+  assert.equal(getCachedAiSuggestion('thread:test-model:turn2'), null);
+  assert.match(composer, /workbenchAiKey=workbenchAiEnabled&&workbenchLocalSuggestion/);
+  assert.match(composer, /workbenchAiResult\?\.key===workbenchAiKey/);
+  assert.match(composer, /Ot\("generate-follow-up-suggestion",\{params:/);
+  assert.match(composer, /signal:t\.signal/);
+  assert.match(composer, /\(\)=>t\.abort\(\)/);
 });

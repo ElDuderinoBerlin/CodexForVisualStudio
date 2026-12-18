@@ -129,7 +129,18 @@ export function buildFollowUpSuggestion(turns, locale) {
     else if (files.length > 0) text = words.verify(files[0]);
     else text = words.fallback;
 
-    return { text, ariaLabel: `${labels.accept} (Tab). ${text}` };
+    return {
+        text,
+        ariaLabel: `${labels.accept} (Tab). ${text}`,
+        acceptLabel: labels.accept,
+        request: {
+            turnId: turn.turnId ?? assistant.id ?? null,
+            language,
+            userText: userText.slice(0, 2400),
+            assistantText: assistantText.slice(-6400),
+            files: files.slice(0, 8)
+        }
+    };
 }
 
 export function canAcceptFollowUpSuggestion(event, composer) {
@@ -146,4 +157,19 @@ export function getFollowUpSuggestionsEnabled() {
 export function subscribeFollowUpSuggestions(onChange) {
     window.addEventListener('codex-follow-up-suggestions-changed', onChange);
     return () => window.removeEventListener('codex-follow-up-suggestions-changed', onChange);
+}
+
+export function getAiFollowUpSuggestionsEnabled() {
+    return document.querySelector('meta[name="codex-ai-follow-up-suggestions-enabled"]')?.getAttribute('content') !== 'false';
+}
+
+const generatedSuggestions = new Map();
+
+export function getCachedAiSuggestion(key) {
+    return generatedSuggestions.get(key);
+}
+
+export function storeAiSuggestion(key, value) {
+    generatedSuggestions.set(key, typeof value === 'string' && value.trim() ? value.trim() : null);
+    if (generatedSuggestions.size > 48) generatedSuggestions.delete(generatedSuggestions.keys().next().value);
 }

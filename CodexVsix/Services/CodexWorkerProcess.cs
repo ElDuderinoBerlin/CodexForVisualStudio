@@ -7,6 +7,7 @@ namespace CodexVsix.Services;
 internal static class CodexWorkerProcess
 {
     internal const string AppServerMode = "app-server";
+    internal const string FollowUpSuggestionMode = "follow-up-suggestion";
 
     internal static string ExecutablePath => Path.Combine(
         Path.GetDirectoryName(typeof(CodexWorkerProcess).Assembly.Location)!, "git-worker", "CodexGitWorker.exe");

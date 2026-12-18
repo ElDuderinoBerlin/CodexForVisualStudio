@@ -88,6 +88,8 @@ public sealed class LocalizationService
         ["EnableDiagnosticLoggingLabel"] = "Enable diagnostic logs",
         ["ShowTooltipsLabel"] = "Show tooltips",
         ["ShowFollowUpSuggestionsLabel"] = "Show follow-up suggestions",
+        ["UseAiFollowUpSuggestionsLabel"] = "Use AI for follow-up suggestions",
+        ["UseAiFollowUpSuggestionsDescription"] = "Generate suggestions with the selected Codex model. Uses additional model requests.",
         ["ShowFollowUpSuggestionsDescription"] = "Suggest an editable next message after a completed response.",
         ["ShowTooltipsDescription"] = "Display explanations when hovering over controls.",
         ["EnableDiagnosticLoggingDescription"] = "Write renderer and WebView diagnostics to local rotating files. Disabled by default.",
@@ -495,6 +497,8 @@ public sealed class LocalizationService
         ["EnableDiagnosticLoggingLabel"] = "Habilitar logs de diagnóstico",
         ["ShowTooltipsLabel"] = "Mostrar dicas",
         ["ShowFollowUpSuggestionsLabel"] = "Mostrar sugestões de continuidade",
+        ["UseAiFollowUpSuggestionsLabel"] = "Usar IA para sugestões de continuidade",
+        ["UseAiFollowUpSuggestionsDescription"] = "Gerar sugestões com o modelo Codex selecionado. Usa solicitações adicionais ao modelo.",
         ["ShowFollowUpSuggestionsDescription"] = "Sugerir uma próxima mensagem editável após uma resposta concluída.",
         ["ShowTooltipsDescription"] = "Mostrar explicações ao passar o mouse sobre os controles.",
         ["EnableDiagnosticLoggingDescription"] = "Grava diagnósticos técnicos do renderizador e do WebView em arquivos locais rotativos. Desativado por padrão.",
@@ -844,6 +848,8 @@ public sealed class LocalizationService
         ["EnableDiagnosticLoggingLabel"] = "Habilitar registros de diagnóstico",
         ["ShowTooltipsLabel"] = "Mostrar información sobre herramientas",
         ["ShowFollowUpSuggestionsLabel"] = "Mostrar sugerencias de seguimiento",
+        ["UseAiFollowUpSuggestionsLabel"] = "Usar IA para sugerencias de seguimiento",
+        ["UseAiFollowUpSuggestionsDescription"] = "Generar sugerencias con el modelo Codex seleccionado. Usa solicitudes adicionales al modelo.",
         ["ShowFollowUpSuggestionsDescription"] = "Sugerir un próximo mensaje editable tras completar una respuesta.",
         ["ShowTooltipsDescription"] = "Mostrar explicaciones al pasar el cursor sobre los controles.",
         ["EnableDiagnosticLoggingDescription"] = "Guarda diagnósticos técnicos del renderizador y WebView en archivos locales rotativos. Desactivado por defecto.",
@@ -1197,6 +1203,8 @@ public sealed class LocalizationService
         ["EnableDiagnosticLoggingLabel"] = "Activer les journaux de diagnostic",
         ["ShowTooltipsLabel"] = "Afficher les infobulles",
         ["ShowFollowUpSuggestionsLabel"] = "Afficher les suggestions de suivi",
+        ["UseAiFollowUpSuggestionsLabel"] = "Utiliser l’IA pour les suggestions de suivi",
+        ["UseAiFollowUpSuggestionsDescription"] = "Générer des suggestions avec le modèle Codex sélectionné. Utilise des requêtes supplémentaires au modèle.",
         ["ShowFollowUpSuggestionsDescription"] = "Suggérer un prochain message modifiable après une réponse terminée.",
         ["ShowTooltipsDescription"] = "Afficher des explications au survol des commandes.",
         ["EnableDiagnosticLoggingDescription"] = "Enregistre les diagnostics techniques du moteur de rendu et de WebView dans des fichiers locaux rotatifs. Désactivé par défaut.",
@@ -1550,6 +1558,8 @@ public sealed class LocalizationService
         ["EnableDiagnosticLoggingLabel"] = "Diagnoseprotokolle aktivieren",
         ["ShowTooltipsLabel"] = "Tooltips anzeigen",
         ["ShowFollowUpSuggestionsLabel"] = "Folgevorschläge anzeigen",
+        ["UseAiFollowUpSuggestionsLabel"] = "KI für Folgevorschläge verwenden",
+        ["UseAiFollowUpSuggestionsDescription"] = "Vorschläge mit dem ausgewählten Codex-Modell erzeugen. Verwendet zusätzliche Modellanfragen.",
         ["ShowFollowUpSuggestionsDescription"] = "Nach einer abgeschlossenen Antwort einen bearbeitbaren Nachrichtenvorschlag anzeigen.",
         ["ShowTooltipsDescription"] = "Erklärungen anzeigen, wenn der Mauszeiger über einem Bedienelement steht.",
         ["EnableDiagnosticLoggingDescription"] = "Schreibt technische Renderer- und WebView-Diagnosen in rotierende lokale Dateien. Standardmäßig deaktiviert.",
@@ -1869,6 +1879,8 @@ public sealed class LocalizationService
     public string ReviewDeliveryLabel => Get("ReviewDeliveryLabel");
     public string OpenOnStartupLabel => Get("OpenOnStartupLabel");
     public string AutoCompactLongConversationsLabel => Get("AutoCompactLongConversationsLabel");
+    public string UseAiFollowUpSuggestionsLabel => Get("UseAiFollowUpSuggestionsLabel");
+    public string UseAiFollowUpSuggestionsDescription => Get("UseAiFollowUpSuggestionsDescription");
     public string ShowFollowUpSuggestionsLabel => Get("ShowFollowUpSuggestionsLabel");
     public string ShowFollowUpSuggestionsDescription => Get("ShowFollowUpSuggestionsDescription");
     public string ShowTooltipsLabel => Get("ShowTooltipsLabel");

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -40,6 +41,7 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     private readonly CodexAppServerRequestRelay _appServerRequestRelay;
     private readonly Func<JObject, Task<JObject?>> _appServerRequestForwarder;
     private readonly CodexWebViewPayloadLimiter _payloadLimiter = new();
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _suggestionFetches = new(StringComparer.Ordinal);
     private readonly CodexWebViewHistoryWindowController _historyWindowController;
     private readonly Dictionary<string, JToken?> _sharedObjects = new(StringComparer.Ordinal)
     {
@@ -131,6 +133,13 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 return;
 
             case "cancel-fetch":
+                if (_suggestionFetches.TryGetValue(message["requestId"]?.Value<string>() ?? string.Empty, out var suggestionRequest))
+                {
+                    try { suggestionRequest.Cancel(); }
+                    catch (ObjectDisposedException) { }
+                }
+                return;
+
             case "cancel-fetch-stream":
                 return;
 
@@ -206,6 +215,18 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                     _viewModel.FollowUpSuggestionsEnabled = message["enabled"]!.Value<bool>();
                 }
                 PostFollowUpSuggestionsSettingsState();
+                return;
+
+            case "ai-follow-up-suggestions-settings-request":
+                PostAiFollowUpSuggestionsState();
+                return;
+
+            case "ai-follow-up-suggestions-settings-set":
+                if (message["enabled"]?.Type == JTokenType.Boolean)
+                {
+                    _viewModel.AiFollowUpSuggestionsEnabled = message["enabled"]!.Value<bool>();
+                }
+                PostAiFollowUpSuggestionsState();
                 return;
 
             case "diagnostic-settings-request":
@@ -421,6 +442,15 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         });
     }
 
+    private void PostAiFollowUpSuggestionsState()
+    {
+        Post(new JObject
+        {
+            ["type"] = "ai-follow-up-suggestions-settings-state",
+            ["enabled"] = _viewModel.AiFollowUpSuggestionsEnabled
+        });
+    }
+
     private void PostDiagnosticLoggingState()
     {
         Post(new JObject
@@ -474,6 +504,13 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
     {
         var requestId = message["requestId"]?.Value<string>() ?? string.Empty;
         var url = message["url"]?.Value<string>() ?? string.Empty;
+        var isSuggestion = string.Equals(url.TrimEnd('/'), RpcPrefix + CodexAiFollowUpSuggestion.RpcMethod, StringComparison.OrdinalIgnoreCase);
+        using var suggestionSource = isSuggestion ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
+        if (suggestionSource is not null)
+        {
+            _suggestionFetches[requestId] = suggestionSource;
+            cancellationToken = suggestionSource.Token;
+        }
         try
         {
             JToken? result;
@@ -511,6 +548,11 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 ["error"] = ex.Message,
                 ["bodyJsonString"] = new JObject { ["error"] = ex.Message }.ToString(Formatting.None)
             });
+        }
+        finally
+        {
+            if (suggestionSource is not null)
+                _suggestionFetches.TryRemove(requestId, out _);
         }
     }
 
@@ -649,6 +691,13 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
 
             case "openai-api-key":
                 return BuildOpenAiApiKeyResponse();
+
+            case CodexAiFollowUpSuggestion.RpcMethod:
+                if (!_viewModel.FollowUpSuggestionsEnabled || !_viewModel.AiFollowUpSuggestionsEnabled)
+                    return new JObject { ["suggestion"] = JValue.CreateNull() };
+                var suggestion = await _processService.GenerateFollowUpSuggestionAsync(
+                    _viewModel.Settings, values, cancellationToken).ConfigureAwait(false);
+                return new JObject { ["suggestion"] = suggestion };
 
             case "read-file":
                 return ReadTextFile(values);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.31 - 2026-12-18
+
+- Generate contextual follow-up suggestions with the selected Codex model in an isolated ephemeral CLI invocation. Retain the local suggestion as a fallback and add a persistent multilingual AI suggestions switch.
+
 ## 1.3.30 - 2026-12-18
 
 - Show follow-up suggestions automatically as semi-transparent grey text in the empty composer. Accept with Tab or start typing to use your own draft.

@@ -25,7 +25,8 @@ The bundled composer and add-context menu also contain localized explanatory
 tooltips, covered by the WebView compatibility tests.
 
 The composer uses the host-owned `codex-workbench-follow-up-suggestions.js`
-module to derive editable follow-up drafts from completed local turns. The
+module to derive editable follow-up drafts from completed local turns and
+request an optional AI-generated alternative from the host. The
 WebView compatibility tests cover the suggestion selection and Tab acceptance.
 
 Run `scripts/Sync-CyberVinciCodexWebview.ps1` to refresh this frozen copy from

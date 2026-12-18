@@ -169,6 +169,85 @@ public sealed class CodexProcessService : IDisposable
         return await SendRequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
     }
 
+    [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The isolated worker exchanges data through redirected process streams.")]
+    internal async Task<string?> GenerateFollowUpSuggestionAsync(
+        CodexExtensionSettings settings, JObject values, CancellationToken cancellationToken)
+    {
+        var prompt = CodexAiFollowUpSuggestion.BuildPrompt(values);
+        if (prompt is null) return null;
+        var threadProvider = values["modelProvider"]?.Value<string>();
+        if (!string.IsNullOrWhiteSpace(threadProvider)
+            && !string.Equals(threadProvider, "openai", StringComparison.OrdinalIgnoreCase)) return null;
+
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        budget.CancelAfter(TimeSpan.FromSeconds(25));
+        var root = Path.Combine(Path.GetTempPath(), "CodexWorkbench-Suggestion-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var config = await InvokeAppServerRequestAsync(settings, "config/read", new JObject
+            {
+                ["includeLayers"] = false,
+                ["cwd"] = values["cwd"]?.Value<string>() ?? ResolveWorkingDirectory(settings.WorkingDirectory)
+            }, budget.Token).ConfigureAwait(false);
+            if (!CodexAiFollowUpSuggestion.UsesBuiltInProvider(config, settings.Profile)) return null;
+
+            var executable = CodexExecutableResolver.ResolveExecutableLocation(settings.CodexExecutablePath, settings.EnvironmentVariables);
+            if (string.IsNullOrWhiteSpace(executable)) return null;
+
+            Directory.CreateDirectory(root);
+            var model = values["model"]?.Value<string>() ?? settings.DefaultModel;
+            if (!CodexAiFollowUpSuggestion.IsSupportedModelArgument(model)) return null;
+            var arguments = CodexAiFollowUpSuggestion.CreateArguments(model);
+            var cli = BuildStartInfo(executable, arguments, root);
+            var worker = CodexWorkerProcess.CreateStartInfo(root, CodexWorkerProcess.FollowUpSuggestionMode);
+            if (worker is null) return null;
+            worker.RedirectStandardError = true;
+            using var child = Process.Start(worker);
+            if (child is null) return null;
+            try
+            {
+                using var input = new StreamWriter(child.StandardInput.BaseStream, new UTF8Encoding(false), 1024, true) { AutoFlush = true };
+                var errors = child.StandardError.ReadToEndAsync();
+                await input.WriteLineAsync(new JObject
+                {
+                    ["fileName"] = cli.FileName,
+                    ["arguments"] = cli.Arguments,
+                    ["environment"] = JObject.FromObject(ReadEnvironmentVariables(settings.EnvironmentVariables)),
+                    ["prompt"] = prompt
+                }.ToString(Formatting.None)).ConfigureAwait(false);
+
+                var response = child.StandardOutput.ReadLineAsync();
+                var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (budget.Token.Register(() => stopped.TrySetResult(true)))
+                {
+                    if (await Task.WhenAny(response, stopped.Task).ConfigureAwait(false) != response)
+                        return null;
+                }
+                var line = await response.ConfigureAwait(false);
+                if (line is null) return null;
+                await errors.ConfigureAwait(false);
+                return CodexAiFollowUpSuggestion.NormalizeResponse(JsonConvert.DeserializeObject<string>(line));
+            }
+            finally
+            {
+                // The worker kills the isolated CLI tree when its input closes.
+                child.StandardInput.Close();
+                child.WaitForExit(2000);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.ComponentModel.Win32Exception or JsonException or OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: false); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     [SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The completion source uses RunContinuationsAsynchronously and never depends on the Visual Studio UI context.")]
     public async Task<int> ExecuteAsync(
         string prompt,

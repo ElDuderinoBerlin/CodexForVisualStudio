@@ -4,7 +4,7 @@
     <Company>Martin Martinsson</Company>
     <Product>Codex Workbench for Visual Studio</Product>
     <AssemblyTitle>Codex Workbench Worker</AssemblyTitle>
-    <Description>External worker for Codex App Server supervision and Git snapshots</Description>
+    <Description>External worker for Codex App Server supervision, Git snapshots, and AI follow-up suggestions</Description>
     <Copyright>Worker changes copyright © 2026 Martin Martinsson. Original project copyright © 2026 Rodrigo Jager.</Copyright>
     <TargetFramework>net11.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

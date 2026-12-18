@@ -58,6 +58,19 @@ public sealed class LocalizationServiceTests
         Assert.False(string.IsNullOrWhiteSpace(localization.ShowFollowUpSuggestionsDescription));
     }
 
+    [Theory]
+    [InlineData("en-US", "Use AI for follow-up suggestions")]
+    [InlineData("pt-BR", "Usar IA para sugestões de continuidade")]
+    [InlineData("es-ES", "Usar IA para sugerencias de seguimiento")]
+    [InlineData("fr-FR", "Utiliser l’IA pour les suggestions de suivi")]
+    [InlineData("de-DE", "KI für Folgevorschläge verwenden")]
+    public void AiFollowUpSuggestionsSettingsRespectTheLanguageOverride(string language, string expectedLabel)
+    {
+        var localization = new LocalizationService(language);
+        Assert.Equal(expectedLabel, localization.UseAiFollowUpSuggestionsLabel);
+        Assert.False(string.IsNullOrWhiteSpace(localization.UseAiFollowUpSuggestionsDescription));
+    }
+
     [Fact]
     public void ReasoningOptionsKeepXHighMaxAndUltraAsDistinctValues()
     {
