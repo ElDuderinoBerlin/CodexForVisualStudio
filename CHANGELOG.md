@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.25 - 2026-12-18
+
+- Add explanatory tooltips for composer features, reasoning effort, follow-up actions, and classic interface settings in English and German.
+
 ## 1.3.24 - 2026-12-16
 
 - Use the selected purple ribbon brain logo in the Marketplace and README. Render a dedicated 16-pixel menu icon and refresh the menu resource on upgrade.

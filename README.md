@@ -22,6 +22,8 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
+- **Explanatory tooltips.** Hover over composer features, reasoning effort options, and classic interface controls for help in English or German.
+
 - **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn, including when the app server confirms that **Stop** interrupted it. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
 - **Review individual blocks.** When a file has several separate changes, choose a block by line number and use **Keep**, **Undo**, or **Redo** for that block. Undo and Redo verify the block at its expected location before applying it.
 - **Attach text with a preview.** Choose **View → Attach Text File to Codex** for TXT, LOG, Markdown, JSON, or CSV. Review up to the first 128 Ki characters and add the whole file or a selection of up to 16 Ki characters to the current chat draft. The content is sent when you submit the draft.

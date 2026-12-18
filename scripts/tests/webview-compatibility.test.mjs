@@ -177,3 +177,45 @@ test('chat effort normalization respects each model and future runtime values', 
   assert.equal(chatSelector.R('future-effort', ['medium']), 'medium');
   assert.equal(menuLabels.d({ effort: 'future-effort' }), 'future-effort');
 });
+
+
+test('composer feature menu passes localized explanations to the native dropdown tooltip', () => {
+  const menu = source('thread-side-panel-tabs-Des13tNg.js');
+  const locale = source('de-DE-C7xCgmxQ.js');
+  for (const [feature, control] of [
+    ['attach', 'LeftIcon:re'],
+    ['ideContext', 'LeftIcon:Qu'],
+    ['plan', 'LeftIcon:as'],
+    ['goal', 'LeftIcon:wu'],
+    ['plugins', 'alignToParentBottom:p'],
+    ['remoteFiles', 'LeftIcon:$u'],
+  ]) {
+    const id = 'codexWorkbench.tooltip.' + feature;
+    assert.ok(menu.includes('tooltipText:(0,$.jsx)(Y,{id:`' + id + '`,defaultMessage:`'));
+    const index = menu.indexOf('id:`' + id + '`');
+    assert.ok(menu.slice(index, index + 350).includes('}),'+control));
+    assert.ok(locale.includes('"' + id + '":`'));
+  }
+  for (const mode of ['queue', 'steer']) {
+    assert.ok(composer.includes('id:`codexWorkbench.tooltip.' + mode + '`,defaultMessage:`'));
+    assert.ok(locale.includes('"codexWorkbench.tooltip.' + mode + '":`'));
+  }
+});
+
+test('each reasoning effort receives an explanation, including future runtime efforts', () => {
+  const start = composer.indexOf('function codexWorkbenchReasoningTooltip(');
+  const end = composer.indexOf('function tg(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = vm.createContext({ Q: { jsx: (type, props) => props }, Y: 'FormattedMessage' });
+  vm.runInContext(composer.slice(start, end), context);
+  const locale = source('de-DE-C7xCgmxQ.js');
+  for (const effort of ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']) {
+    const tooltip = context.codexWorkbenchReasoningTooltip({ reasoningEffort: effort });
+    assert.equal(tooltip.id, 'codexWorkbench.tooltip.reasoning.' + effort);
+    assert.ok(tooltip.defaultMessage.length > 20);
+    assert.ok(locale.includes('"' + tooltip.id + '":`'));
+  }
+  assert.equal(context.codexWorkbenchReasoningTooltip({ reasoningEffort: 'future', description: 'Provider description' }), 'Provider description');
+  assert.equal(context.codexWorkbenchReasoningTooltip({ reasoningEffort: 'future' }).id, 'codexWorkbench.tooltip.reasoning.other');
+  assert.ok(composer.includes('So.Item,{tooltipText:codexWorkbenchReasoningTooltip(e),"data-reasoning-selected"'));
+});

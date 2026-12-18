@@ -325,7 +325,7 @@
                     <TextBlock Margin="0,12,0,4" Foreground="{StaticResource TextMutedBrush}" Text="{Binding Localization.ComposerEnterBehaviorLabel}" />
                     <ComboBox Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding ComposerEnterBehaviorOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedComposerEnterBehavior, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock Margin="0,12,0,4" Foreground="{StaticResource TextMutedBrush}" Text="{Binding Localization.FollowUpModeLabel}" />
-                    <ComboBox Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding FollowUpQueueModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedFollowUpQueueMode, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox ToolTip="{Binding Localization.FollowUpModeHelp}" Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding FollowUpQueueModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedFollowUpQueueMode, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock Margin="0,12,0,4" Foreground="{StaticResource TextMutedBrush}" Text="{Binding Localization.ReviewDeliveryLabel}" />
                     <ComboBox Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding ReviewDeliveryOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedReviewDelivery, UpdateSourceTrigger=PropertyChanged}" />
                     <CheckBox Margin="0,14,0,0" Foreground="{StaticResource TextPrimaryBrush}" Content="{Binding Localization.OpenOnStartupLabel}" IsChecked="{Binding OpenOnStartupEnabled, UpdateSourceTrigger=PropertyChanged}" />
@@ -349,7 +349,7 @@
                     <TextBlock Margin="0,12,0,4" Foreground="{StaticResource TextMutedBrush}" Text="{Binding Localization.VerbosityLabel}" />
                     <ComboBox Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding VerbosityOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedVerbosity, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock Margin="0,12,0,4" Foreground="{StaticResource TextMutedBrush}" Text="{Binding Localization.ApprovalPolicyLabel}" />
-                    <ComboBox Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding ApprovalPolicyOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedApprovalPolicy, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox ToolTip="{Binding Localization.ApprovalPolicyHelp}" Style="{StaticResource PanelComboBoxStyle}" ItemsSource="{Binding ApprovalPolicyOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedApprovalPolicy, UpdateSourceTrigger=PropertyChanged}" />
                     <WrapPanel Margin="0,16,0,0">
                         <Button Style="{StaticResource CardButtonStyle}" Content="{Binding Localization.ManagedMcpApplyButton}" Command="{Binding SaveSettingsCommand}" />
                         <Button Style="{StaticResource CardButtonStyle}" Content="{Binding Localization.ReadDocsLabel}" Command="{Binding OpenCodexDocsCommand}" />

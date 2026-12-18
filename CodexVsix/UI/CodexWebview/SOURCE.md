@@ -20,5 +20,8 @@ opt-in diagnostics switch to the official settings surface while preserving
 the frozen upstream bundle. Detailed browser logging remains disabled until
 that setting is explicitly enabled.
 
+The bundled composer and add-context menu also contain localized explanatory
+tooltips, covered by the WebView compatibility tests.
+
 Run `scripts/Sync-CyberVinciCodexWebview.ps1` to refresh this frozen copy from
 the local CyberVinci source.
