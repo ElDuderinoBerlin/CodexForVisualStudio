@@ -564,7 +564,7 @@
         openRecentHistory();
     }, true);
 
-    let hostThemeVariant;
+    let hostThemeVariant = normalizeThemeVariant(readMeta('codex-theme-variant'));
     const themeVariantListeners = new Set();
 
     function normalizeThemeVariant(value) {

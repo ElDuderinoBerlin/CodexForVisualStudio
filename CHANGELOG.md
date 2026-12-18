@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.33 - 2026-12-18
+
+- Improve third-party Visual Studio theme adaptation using the active control, menu, selection, and tooltip colors. Apply the palette throughout the WebView, update it on live theme changes, and correct low-contrast text.
+
 ## 1.3.32 - 2026-12-18
 
 - Fix a composer error caused by the AI suggestion request colliding with the local approval state. Keep the local suggestion available if the AI request fails.

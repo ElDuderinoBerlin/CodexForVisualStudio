@@ -38,16 +38,8 @@ internal static class CodexOfficialWebViewShell
 <script>
 (function () {
   'use strict';
-  function apply(theme) {
-    if (!theme || typeof theme !== 'object') return;
+  function applyVariant(variant) {
     var root = document.documentElement;
-    var colors = theme.colors || {};
-    Object.keys(colors).forEach(function (name) {
-      if (/^--[A-Za-z0-9_.-]+$/.test(name) && typeof colors[name] === 'string') {
-        root.style.setProperty(name, colors[name]);
-      }
-    });
-    var variant = theme.variant === 'light' ? 'light' : 'dark';
     root.style.colorScheme = variant;
     root.classList.toggle('light', variant === 'light');
     root.classList.toggle('dark', variant === 'dark');
@@ -56,6 +48,24 @@ internal static class CodexOfficialWebViewShell
       document.body.classList.toggle('dark', variant === 'dark');
     }
   }
+  function apply(theme) {
+    if (!theme || typeof theme !== 'object') return;
+    var root = document.documentElement;
+    var colors = theme.colors || {};
+    var palette = document.getElementById('codex-vs-theme-palette');
+    var paletteStyle = palette && palette.sheet && palette.sheet.cssRules[0] && palette.sheet.cssRules[0].style;
+    Object.keys(colors).forEach(function (name) {
+      if (/^--[A-Za-z0-9_.-]+$/.test(name) && typeof colors[name] === 'string') {
+        root.style.setProperty(name, colors[name], 'important');
+        if (paletteStyle) paletteStyle.setProperty(name, colors[name], 'important');
+      }
+    });
+    var variant = theme.variant === 'light' ? 'light' : 'dark';
+    if (paletteStyle) paletteStyle.setProperty('color-scheme', variant, 'important');
+    applyVariant(variant);
+  }
+  var initialVariant = document.querySelector('meta[name=""codex-theme-variant""]');
+  if (initialVariant) applyVariant(initialVariant.getAttribute('content') === 'light' ? 'light' : 'dark');
   window.addEventListener('message', function (event) {
     var data = event.data;
     if (data && data.type === 'theme-updated') {
@@ -118,6 +128,7 @@ internal static class CodexOfficialWebViewShell
             + "<meta name=\"codex-session-id\" content=\"vs-" + WebUtility.HtmlEncode(webviewId) + "\">\n"
             + "<meta name=\"codex-build-flavor\" content=\"prod\">\n"
             + "<meta name=\"codex-view-kind\" content=\"sidebar\">\n"
+            + "<meta name=\"codex-theme-variant\" content=\"" + theme.Variant + "\">\n"
             + "<meta name=\"codex-diagnostic-logging-enabled\" content=\""
             + (diagnosticLoggingEnabled ? "true" : "false")
             + "\">\n"
@@ -140,7 +151,7 @@ internal static class CodexOfficialWebViewShell
         var shim = AdaptShimForWebView2(File.ReadAllText(shimPath));
         var historyGuard = File.ReadAllText(historyGuardPath);
         var diagnostics = File.ReadAllText(diagnosticsPath);
-        var injection = "<style>" + theme.ToCss() + "</style>\n"
+        var injection = "<style id=\"codex-vs-theme-palette\">" + theme.ToCss() + "</style>\n"
             + ThemeAdapter + "\n"
             + WebView2TransportAdapter + "\n"
             + "<script>" + shim + "</script>\n"

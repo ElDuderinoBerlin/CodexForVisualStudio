@@ -22,6 +22,8 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
+- **Visual Studio theme adaptation.** Follow the colors of the active light, dark, or third-party Visual Studio theme, including text, buttons, inputs, menus, tooltips, and selection. Theme changes update open chat windows automatically, with contrast correction for difficult color combinations.
+
 - **Contextual follow-up suggestions.** Automatically display a proposed next step as semi-transparent grey text after a completed response. Accept with **Tab** and edit it before sending. The selected Codex model can generate a context-aware suggestion.
 
 - **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.

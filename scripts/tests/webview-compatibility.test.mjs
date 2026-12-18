@@ -464,3 +464,35 @@ test('the actual AI composer effect uses the uniquely imported RPC and tolerates
   assert.equal(responses.length, 1, 'A failed AI call leaves the local suggestion available');
   context.cleanup();
 });
+
+
+test('the actual theme adapter updates descendant palette rules and initial theme on a live change', () => {
+  const shell = fs.readFileSync(new URL('../../CodexVsix/Services/CodexOfficialWebViewShell.cs', import.meta.url), 'utf8');
+  const start = shell.indexOf('<script>', shell.indexOf('private const string ThemeAdapter'));
+  const end = shell.indexOf('</script>', start);
+  assert.ok(start >= 0 && end > start);
+  const adapter = shell.slice(start + '<script>'.length, end).replace(/""/g, '"');
+  const declarations = {}, rootDeclarations = {}, classes = new Set(), listeners = {};
+  const root = {
+    style: { setProperty: (name, value, priority) => { rootDeclarations[name] = [value, priority]; } },
+    classList: { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name) },
+  };
+  const palette = { sheet: { cssRules: [{ style: { setProperty: (name, value, priority) => { declarations[name] = [value, priority]; } } }] } };
+  const document = {
+    documentElement: root,
+    getElementById: name => name === 'codex-vs-theme-palette' ? palette : null,
+    querySelector: () => ({ getAttribute: () => 'light' }),
+  };
+  vm.runInNewContext(adapter, { document, window: { addEventListener: (name, callback) => { listeners[name] = callback; } } });
+  assert.equal(root.style.colorScheme, 'light');
+  assert.ok(classes.has('light'));
+  listeners.message({ data: { type: 'theme-updated', theme: { variant: 'dark', colors: {
+    '--vscode-sideBar-background': '#211B35', '--color-token-input-background': '#333052',
+  } } } });
+  assert.deepEqual(declarations['--vscode-sideBar-background'], ['#211B35', 'important']);
+  assert.deepEqual(declarations['--color-token-input-background'], ['#333052', 'important']);
+  assert.deepEqual(rootDeclarations['--color-token-input-background'], ['#333052', 'important']);
+  assert.equal(root.style.colorScheme, 'dark');
+  assert.ok(classes.has('dark') && !classes.has('light'));
+  assert.ok(shimSource.includes("normalizeThemeVariant(readMeta('codex-theme-variant'))"));
+});

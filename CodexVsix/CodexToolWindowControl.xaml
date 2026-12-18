@@ -51,18 +51,18 @@
         <SolidColorBrush x:Key="PanelBrushSoft" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowBackgroundColorKey}}" />
         <SolidColorBrush x:Key="PanelBorderBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowBorderColorKey}}" />
         <SolidColorBrush x:Key="PanelBorderSoftBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.PanelBorderColorKey}}" />
-        <SolidColorBrush x:Key="InputBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowBackgroundColorKey}}" />
-        <SolidColorBrush x:Key="InputBorderBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.PanelBorderColorKey}}" />
-        <SolidColorBrush x:Key="ChipBrush" Color="#15FFFFFF" />
+        <SolidColorBrush x:Key="InputBrush" Color="{DynamicResource {x:Static themes:CommonControlsColors.TextBoxBackgroundColorKey}}" />
+        <SolidColorBrush x:Key="InputBorderBrush" Color="{DynamicResource {x:Static themes:CommonControlsColors.TextBoxBorderColorKey}}" />
+        <SolidColorBrush x:Key="ChipBrush" Color="{DynamicResource {x:Static themes:CommonControlsColors.ButtonColorKey}}" />
         <SolidColorBrush x:Key="PopupBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.CommandBarMenuBackgroundGradientBeginColorKey}}" />
-        <SolidColorBrush x:Key="PopupItemHoverBrush" Color="#1FFFFFFF" />
-        <SolidColorBrush x:Key="PopupItemSelectedBrush" Color="#59FFFFFF" />
-        <SolidColorBrush x:Key="SidebarItemHoverBrush" Color="#1FFFFFFF" />
-        <SolidColorBrush x:Key="SidebarItemSelectedBrush" Color="#59FFFFFF" />
-        <SolidColorBrush x:Key="EventCardBrush" Color="#14FFFFFF" />
-        <SolidColorBrush x:Key="EventCardBorderBrush" Color="#22FFFFFF" />
-        <SolidColorBrush x:Key="EventDetailBrush" Color="#10FFFFFF" />
-        <SolidColorBrush x:Key="UserBubbleBrush" Color="#1EFFFFFF" />
+        <SolidColorBrush x:Key="PopupItemHoverBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.CommandBarMenuItemMouseOverColorKey}}" />
+        <SolidColorBrush x:Key="PopupItemSelectedBrush" Color="{DynamicResource {x:Static themes:CommonControlsColors.ButtonPressedColorKey}}" />
+        <SolidColorBrush x:Key="SidebarItemHoverBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.CommandBarMenuItemMouseOverColorKey}}" />
+        <SolidColorBrush x:Key="SidebarItemSelectedBrush" Color="{DynamicResource {x:Static themes:TreeViewColors.SelectedItemInactiveColorKey}}" />
+        <SolidColorBrush x:Key="EventCardBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowCodeBlockBackgroundColorKey}}" />
+        <SolidColorBrush x:Key="EventCardBorderBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.PanelBorderColorKey}}" />
+        <SolidColorBrush x:Key="EventDetailBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowCodeBlockBackgroundColorKey}}" />
+        <SolidColorBrush x:Key="UserBubbleBrush" Color="{DynamicResource {x:Static themes:CommonControlsColors.ButtonColorKey}}" />
         <SolidColorBrush x:Key="SendButtonBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.CommandBarHoverColorKey}}" />
         <SolidColorBrush x:Key="ControlHoverBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.CommandBarHoverColorKey}}" />
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="{DynamicResource {x:Static themes:EnvironmentColors.ToolWindowTextColorKey}}" />

@@ -8,7 +8,9 @@ CyberVinci/Theia port at:
 The synchronized host target identifies the upstream UI as
 `OpenAI.chatgpt` `26.5527.31454`. The Visual Studio host injects its own
 WebView2 transport, IDE theme variables, locale, and app-server bridge at
-runtime; the bundled UI assets are otherwise kept unchanged.
+runtime; the bundled UI assets retain the upstream rendering structure. The
+Visual Studio host applies the active palette to both the root and nested
+Codex theme scopes, including after a live theme change.
 
 `codex-visual-studio-history-guard.js` is owned by this Visual Studio host and
 is intentionally not copied from the CyberVinci source. It adds bounded
