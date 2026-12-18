@@ -23,10 +23,8 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 ## Changes
 
 - **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.
-- **Context usage.** Hover over the context indicator next to the model selector to see the available token counts and context usage, even when general tooltips are disabled.
-
-- **Explanatory tooltips.** Hover over composer features, reasoning effort options, and classic interface controls for help. Change **Settings → General → Visual Studio → Show tooltips** to disable or re-enable them.
-
+- **Context usage.** Hover over or focus the context indicator next to the model selector to see live context window statistics.
+- **Optional multilingual tooltips.** Explanations for composer features, reasoning effort, follow-up actions, and classic interface controls can be enabled or disabled in Settings. Available in English, German, French, Spanish, and Portuguese.
 - **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn, including when the app server confirms that **Stop** interrupted it. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.
 - **Review individual blocks.** When a file has several separate changes, choose a block by line number and use **Keep**, **Undo**, or **Redo** for that block. Undo and Redo verify the block at its expected location before applying it.
 - **Attach text with a preview.** Choose **View → Attach Text File to Codex** for TXT, LOG, Markdown, JSON, or CSV. Review up to the first 128 Ki characters and add the whole file or a selection of up to 16 Ki characters to the current chat draft. The content is sent when you submit the draft.
@@ -61,6 +59,13 @@ The VSSDK host manages the WebView, editor context, native diff view, and approv
 3. Download and install the `.vsix` from [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexWorkbench/releases). The [publishing guide](VEROEFFENTLICHUNG.md) explains how to launch the VSIX Installer directly if opening the package brings up a console window.
 4. Open **View → Codex Workbench** in Visual Studio. Add files as context from Solution Explorer, insert file references with `@` search, or attach images using the file picker or clipboard.
 5. To start a new agent, choose **View → New Codex Agent**.
+
+### Tooltips and context information
+
+- **Show tooltips** is enabled by default. To change it, open **Settings → General → Visual Studio → Show tooltips**. The preference is saved and applies to the modern chat and classic interface.
+- Hover over options such as **Include IDE context**, **Plan mode**, **Pursue goal**, or **Plugins** to learn what they do. Reasoning effort and Queue/Steer controls also provide explanations.
+- Hover over the small circular context indicator beside the model selector to see the percentage of context used, the number of tokens used, and the model's total context window when reported by Codex. Keyboard users can focus the indicator as well.
+- The context information remains available when general tooltips are disabled. Until the runtime reports usage, the indicator displays that context usage is unavailable.
 
 The fork has its own VSIX identity as of 1.3.12. Visual Studio lists it as a new extension. If you have 1.3.11 or an earlier build under the original identity, disable that entry before switching to the fork.
 
