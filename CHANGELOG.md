@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.32 - 2026-12-18
+
+- Fix a composer error caused by the AI suggestion request colliding with the local approval state. Keep the local suggestion available if the AI request fails.
+
 ## 1.3.31 - 2026-12-18
 
 - Generate contextual follow-up suggestions with the selected Codex model in an isolated ephemeral CLI invocation. Retain the local suggestion as a fallback and add a persistent multilingual AI suggestions switch.

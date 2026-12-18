@@ -417,7 +417,50 @@ test('generated suggestions are cached per conversation turn and remain optional
   assert.equal(getCachedAiSuggestion('thread:test-model:turn2'), null);
   assert.match(composer, /workbenchAiKey=workbenchAiEnabled&&workbenchLocalSuggestion/);
   assert.match(composer, /workbenchAiResult\?\.key===workbenchAiKey/);
-  assert.match(composer, /Ot\("generate-follow-up-suggestion",\{params:/);
+  assert.match(composer, /requestWorkbenchSuggestion\("generate-follow-up-suggestion",\{params:/);
   assert.match(composer, /signal:t\.signal/);
   assert.match(composer, /\(\)=>t\.abort\(\)/);
+});
+
+
+test('the actual AI composer effect uses the uniquely imported RPC and tolerates a synchronous failure', async () => {
+  const start = composer.indexOf('(0,Z.useEffect)(()=>{if(workbenchAiKey==null)return;');
+  const end = composer.indexOf(',[workbenchAiKey]);', start) + ',[workbenchAiKey]);'.length;
+  assert.ok(start >= 0 && end > start);
+  assert.match(composer, /import\{n as requestWorkbenchSuggestion\}from".\/vscode-api-CjIlXYxl\.js"/);
+  const responses = [];
+  const cached = new Map();
+  const context = vm.createContext({
+    Z: { useEffect: callback => { context.cleanup = callback(); } },
+    // The local variable named Ot holds an approval request, never the API function.
+    Ot: null,
+    workbenchAiKey: 'conversation:turn:model',
+    workbenchLocalSuggestion: { request: { turnId: 'turn', assistantText: 'Phase 2 is next.' } },
+    K: 'conversation',
+    J: { cwd: 'D:/Fixture' },
+    Se: 'gpt-6.2-sol',
+    workbenchModelProvider: 'openai',
+    AbortController, Promise,
+    getCachedAiSuggestion: key => cached.get(key),
+    storeAiSuggestion: (key, value) => cached.set(key, value),
+    setWorkbenchAiResult: result => responses.push(result),
+    requestWorkbenchSuggestion: (method, options) => {
+      assert.equal(method, 'generate-follow-up-suggestion');
+      assert.equal(options.params.turnId, 'turn');
+      assert.equal(options.params.model, 'gpt-6.2-sol');
+      return Promise.resolve({ suggestion: 'Continue with phase 2.' });
+    },
+  });
+  vm.runInContext(composer.slice(start, end), context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(responses[0].text, 'Continue with phase 2.');
+  assert.equal(cached.get(context.workbenchAiKey), 'Continue with phase 2.');
+  context.cleanup();
+  context.workbenchAiKey = 'conversation:failed-turn:model';
+  context.requestWorkbenchSuggestion = () => { throw new Error('RPC unavailable'); };
+  assert.doesNotThrow(() => vm.runInContext(composer.slice(start, end), context));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cached.get(context.workbenchAiKey), null);
+  assert.equal(responses.length, 1, 'A failed AI call leaves the local suggestion available');
+  context.cleanup();
 });
