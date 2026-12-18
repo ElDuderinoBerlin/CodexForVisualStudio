@@ -13,19 +13,19 @@ The extension uses the current Windows user's Codex sign-in or provider configur
 
 ### Codex chat
 
-![Docked Codex chat with a completed edit and the follow-up composer](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/refs/heads/codex/code-review/marketplace/screenshots/codex.chat.png)
+![Docked Codex chat with a completed edit and the follow-up composer](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/main/marketplace/screenshots/codex.chat.png)
 
 ### Visual Studio commands
 
-![Visual Studio View menu with New Codex Agent and other Codex Workbench commands](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/refs/heads/codex/code-review/marketplace/screenshots/codex.menu.png)
+![Visual Studio View menu with New Codex Agent and other Codex Workbench commands](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/main/marketplace/screenshots/codex.menu.png)
 
 ### Model and reasoning selection
 
-![Codex model picker with reasoning effort and speed options](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/refs/heads/codex/code-review/marketplace/screenshots/codex.models.png)
+![Codex model picker with reasoning effort and speed options](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/main/marketplace/screenshots/codex.models.png)
 
 ### Settings
 
-![Codex settings for language, code review, the composer, and diagnostic logging](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/refs/heads/codex/code-review/marketplace/screenshots/codex.settings.png)
+![Codex settings for language, code review, the composer, and diagnostic logging](https://raw.githubusercontent.com/ElDuderinoBerlin/CodexWorkbench/main/marketplace/screenshots/codex.settings.png)
 
 **Fork maintainer:** [Martin Martinsson](https://github.com/ElDuderinoBerlin)
 
