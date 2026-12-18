@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.27 - 2026-12-18
+
+- Resolve chat file references against the conversation workspace and navigate to the specified line and column in Visual Studio.
+- Keep the live context usage popover accessible, with a larger hover area and an explicit unavailable state.
+
 ## 1.3.26 - 2026-12-18
 
 - Add a persistent, localized Show tooltips option for the WebView and classic interface. Enabled by default.

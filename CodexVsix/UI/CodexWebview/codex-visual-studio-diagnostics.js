@@ -85,7 +85,7 @@
         const style = document.createElement('style');
         style.id = 'codex-vs-diagnostics-styles';
         style.textContent = [
-            'html.codex-tooltips-disabled [role="tooltip"] { display:none !important; }',
+            'html.codex-tooltips-disabled [role="tooltip"]:not(.codex-context-usage-popover) { display:none !important; }',
             '#codex-vs-diagnostics-setting { display:flex; flex-direction:column; }',
             '#codex-vs-diagnostics-setting .codex-vs-diagnostics-heading {',
             '  display:flex; min-height:var(--height-toolbar, 40px); align-items:center;',

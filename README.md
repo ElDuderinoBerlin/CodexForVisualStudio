@@ -22,6 +22,9 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
+- **Clickable file references.** Open file links from chat directly in the Visual Studio editor, including conversation-relative paths and line/column positions.
+- **Context usage.** Hover over the context indicator next to the model selector to see the available token counts and context usage, even when general tooltips are disabled.
+
 - **Explanatory tooltips.** Hover over composer features, reasoning effort options, and classic interface controls for help. Change **Settings → General → Visual Studio → Show tooltips** to disable or re-enable them.
 
 - **Native inline diff.** Deleted lines appear in red and added lines in green. For shell changes in a Git worktree, the host compares file contents before and after the Codex turn, including when the app server confirms that **Stop** interrupted it. **Keep** preserves the current contents. **Undo** reverses the displayed patch for the selected file. **Redo** reapplies it in the same view. Existing local edits are included in the baseline.

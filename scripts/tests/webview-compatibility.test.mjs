@@ -276,3 +276,29 @@ test('all supported translated WebView locales contain every explanatory tooltip
     for (const id of ids) assert.ok(locale.includes('"' + id + '":`'), name + ' ' + id);
   }
 });
+
+
+test('context usage indicator exposes the live token count and an explicit unavailable state', () => {
+  const start = composer.indexOf('function Ep(');
+  const end = composer.indexOf('function ', start + 12);
+  assert.ok(start >= 0 && end > start);
+  const cache = Array(31).fill(Symbol.for('react.memo_cache_sentinel'));
+  const jsx = (type, props) => ({ type, props });
+  const context = vm.createContext({
+    $: { c: () => cache }, Q: { jsx, jsxs: jsx }, Y: 'message', Ht: 'number', Tp: 'donut', Zn: 'tooltip', Dp: 'emphasis',
+    Bt: () => ({ formatMessage: message => message.id, formatNumber: value => String(value) }),
+  });
+  vm.runInContext(composer.slice(start, end), context);
+  const render = contextUsage => context.Ep({ contextUsage });
+  const unknown = render({ percent: null, usedTokens: null, contextWindow: null });
+  assert.equal(unknown.props.tooltipContent.props.children[1].props.children.props.id, 'composer.contextUsageIndicator.unavailableAriaLabel');
+  const current = render({ percent: 0, usedTokens: 0, contextWindow: 128000 });
+  assert.equal(current.props.tooltipContent.props.children[1].props.children.props.id, 'composer.contextWindowUsageStatusLeft');
+  const busy = render({ percent: 62.5, usedTokens: 80000, contextWindow: 128000 });
+  assert.equal(busy.props.tooltipContent.props.children[2].props.values.usedTokens.props.value, 80);
+  assert.equal(busy.props.tooltipContent.props.children[2].props.values.contextWindow.props.value, 128);
+  assert.equal(busy.props.children.props.tabIndex, 0);
+  assert.equal(busy.props.tooltipClassName, 'codex-context-usage-popover');
+  const hostScript = fs.readFileSync(new URL('../../CodexVsix/UI/CodexWebview/codex-visual-studio-diagnostics.js', import.meta.url), 'utf8');
+  assert.match(hostScript, /:not\(\.codex-context-usage-popover\)/);
+});
