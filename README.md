@@ -22,7 +22,7 @@ This VSIX connects the locally installed Codex CLI to Visual Studio 2022 and 202
 
 ## Changes
 
-- **Visual Studio theme adaptation.** Follow the colors of the active light, dark, or third-party Visual Studio theme, including text, buttons, inputs, menus, tooltips, and selection. Theme changes update open chat windows automatically, with contrast correction for difficult color combinations.
+- **Improved theme handling (since 1.3.33).** Adapts the chat palette to built-in Light and Dark themes and third-party Visual Studio themes. Codex Workbench uses the active IDE color resources for chat surfaces, text, buttons, inputs, menus, tooltips, and selection, with automatic updates when the theme changes and contrast correction for low-contrast text.
 
 - **Contextual follow-up suggestions.** Automatically display a proposed next step as semi-transparent grey text after a completed response. Accept with **Tab** and edit it before sending. The selected Codex model can generate a context-aware suggestion.
 
@@ -63,6 +63,12 @@ The VSSDK host manages the WebView, editor context, native diff view, and approv
 3. Download and install the `.vsix` from [GitHub Releases](https://github.com/ElDuderinoBerlin/CodexWorkbench/releases). The [publishing guide](VEROEFFENTLICHUNG.md) explains how to launch the VSIX Installer directly if opening the package brings up a console window.
 4. Open **View → Codex Workbench** in Visual Studio. Add files as context from Solution Explorer, insert file references with `@` search, or attach images using the file picker or clipboard.
 5. To start a new agent, choose **View → New Codex Agent**.
+
+### Theme handling
+
+- Select your preferred theme in Visual Studio. Codex Workbench automatically adopts the active theme, including custom color palettes.
+- Chat windows update immediately when the IDE theme changes. The WebView uses the same theme colors for the composer, controls, menus, tooltips, and selection highlights.
+- Text contrast is corrected automatically when the selected theme provides hard-to-read foreground and background combinations.
 
 ### Tooltips and context information
 
