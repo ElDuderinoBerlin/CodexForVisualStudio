@@ -2553,6 +2553,14 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
 
     private bool TryResolveReferencedFile(string reference, out ReferencedFile resolved)
     {
+        return TryResolveReferencedFile(reference, new[] { Settings.WorkingDirectory }, out resolved);
+    }
+
+    internal static bool TryResolveReferencedFile(
+        string reference,
+        IEnumerable<string?> workingDirectories,
+        out ReferencedFile resolved)
+    {
         resolved = default;
         var normalized = NormalizeReferencedFileText(reference);
         if (string.IsNullOrWhiteSpace(normalized))
@@ -2560,58 +2568,42 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
             return false;
         }
 
-        if (Uri.TryCreate(normalized, UriKind.Absolute, out var uri)
-            && string.Equals(uri.Scheme, Uri.UriSchemeFile, StringComparison.OrdinalIgnoreCase))
+        // Preserve literal percent signs and hash characters in an existing filename.
+        if (TryFindReferencedFile(NormalizeReferencedPathText(normalized), workingDirectories, out var directPath))
         {
-            normalized = uri.LocalPath + uri.Fragment;
+            resolved = new ReferencedFile(directPath, null, null);
+            return true;
         }
-        else if (Uri.TryCreate(normalized, UriKind.Absolute, out uri)
-            && uri.Scheme.Length != 1)
+
+        if (!TryParseReferencedFile(normalized, out var pathText, out var line, out var column)
+            || !TryFindReferencedFile(pathText, workingDirectories, out var fullPath))
         {
             return false;
         }
 
-        normalized = DecodeReferencedFileText(normalized);
-        var pathText = StripReferencedFilePosition(normalized, out var line, out var column);
-        pathText = NormalizeReferencedPathText(DecodeReferencedFileText(pathText));
-        foreach (var candidate in GetReferencedFileCandidates(pathText))
-        {
-            try
-            {
-                var fullPath = Path.GetFullPath(candidate);
-                if (File.Exists(fullPath))
-                {
-                    resolved = new ReferencedFile(fullPath, line, column);
-                    return true;
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        return false;
+        resolved = new ReferencedFile(fullPath, line, column);
+        return true;
     }
 
-    private bool TryResolveReferencedFileWithSolution(string reference, out ReferencedFile resolved)
+    internal bool TryResolveReferencedFileWithSolution(
+        string reference,
+        out ReferencedFile resolved,
+        string? conversationDirectory = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (TryResolveReferencedFile(reference, out resolved))
+        var solutionDirectory = _solutionContextService.TryGetBestWorkspaceDirectory();
+        if (TryResolveReferencedFile(reference,
+            new[] { conversationDirectory, Settings.WorkingDirectory, solutionDirectory }, out resolved))
         {
             return true;
         }
 
-        var normalized = NormalizeReferencedFileText(reference);
-        if (Uri.TryCreate(normalized, UriKind.Absolute, out var uri)
-            && string.Equals(uri.Scheme, Uri.UriSchemeFile, StringComparison.OrdinalIgnoreCase))
+        if (!TryParseReferencedFile(NormalizeReferencedFileText(reference), out var pathText, out var line, out var column)
+            || Path.IsPathRooted(pathText))
         {
-            normalized = uri.LocalPath + uri.Fragment;
+            return false;
         }
 
-        normalized = DecodeReferencedFileText(normalized);
-        var pathText = NormalizeReferencedPathText(DecodeReferencedFileText(
-            StripReferencedFilePosition(normalized, out var line, out var column)));
-        var solutionDirectory = _solutionContextService.TryGetSolutionDirectory();
         foreach (var candidate in GetSolutionFileReferenceCandidates(pathText, solutionDirectory))
         {
             if (File.Exists(candidate))
@@ -2624,33 +2616,66 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         return false;
     }
 
-    private IEnumerable<string> GetReferencedFileCandidates(string pathText)
+    private static bool TryParseReferencedFile(
+        string reference, out string pathText, out int? line, out int? column)
     {
+        pathText = string.Empty;
+        line = null;
+        column = null;
+        reference = NormalizeReferencedPathText(reference);
+        if (reference.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(reference, UriKind.Absolute, out var fileUri) || !fileUri.IsFile)
+            {
+                return false;
+            }
+
+            reference = fileUri.LocalPath + fileUri.Fragment;
+        }
+        else
+        {
+            reference = DecodeReferencedFileText(reference);
+        }
+
+        pathText = NormalizeReferencedPathText(StripReferencedFilePosition(reference, out line, out column));
+        if (Uri.TryCreate(pathText, UriKind.Absolute, out var uri) && !uri.IsFile && uri.Scheme.Length != 1)
+        {
+            return false;
+        }
+        return !string.IsNullOrWhiteSpace(pathText);
+    }
+
+    private static bool TryFindReferencedFile(
+        string pathText, IEnumerable<string?> workingDirectories, out string fullPath)
+    {
+        fullPath = string.Empty;
         if (string.IsNullOrWhiteSpace(pathText))
         {
-            yield break;
+            return false;
         }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (Path.IsPathRooted(pathText))
+        try
         {
-            if (seen.Add(pathText))
-            {
-                yield return pathText;
-            }
-            yield break;
-        }
+            var candidates = Path.IsPathRooted(pathText)
+                ? new[] { pathText }
+                : workingDirectories.Where(directory => !string.IsNullOrWhiteSpace(directory))
+                    .Select(directory => Path.Combine(directory!, pathText));
 
-        var workingDirectory = (Settings.WorkingDirectory ?? string.Empty).Trim();
-        if (!string.IsNullOrWhiteSpace(workingDirectory))
-        {
-            var candidate = Path.Combine(workingDirectory, pathText);
-            if (seen.Add(candidate))
+            foreach (var candidate in candidates)
             {
-                yield return candidate;
+                var path = Path.GetFullPath(candidate);
+                if (File.Exists(path))
+                {
+                    fullPath = path;
+                    return true;
+                }
             }
         }
+        catch (ArgumentException) { }
+        catch (NotSupportedException) { }
+        catch (IOException) { }
 
+        return false;
     }
 
     private static string NormalizeReferencedFileText(string reference)
@@ -2792,6 +2817,11 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
             normalized = normalized.Substring(2);
         }
 
+        if (Regex.IsMatch(normalized, @"^[/\\][A-Za-z]:[/\\]"))
+        {
+            normalized = normalized.Substring(1);
+        }
+
         return normalized;
     }
 
@@ -2809,7 +2839,7 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         return normalized;
     }
 
-    private readonly struct ReferencedFile
+    internal readonly struct ReferencedFile
     {
         public ReferencedFile(string path, int? line, int? column)
         {

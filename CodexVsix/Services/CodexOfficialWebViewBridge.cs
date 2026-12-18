@@ -1515,11 +1515,23 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
         }
 
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        _solutionContextService.OpenFileInVisualStudio(
-            ResolveFilePath(path!),
-            values["line"]?.Value<int?>(),
-            values["column"]?.Value<int?>());
-        return new JObject { ["success"] = true };
+        if (!_viewModel.TryResolveReferencedFileWithSolution(
+            path!, out var reference, values["cwd"]?.Value<string>()))
+        {
+            LogError("open-file: referenced file could not be resolved.");
+            return new JObject { ["success"] = false };
+        }
+
+        var opened = _solutionContextService.OpenFileInVisualStudio(
+            reference.Path,
+            values["line"]?.Value<int?>() ?? reference.Line,
+            values["column"]?.Value<int?>() ?? reference.Column);
+        if (!opened)
+        {
+            LogError("open-file: Visual Studio could not open the resolved document.");
+        }
+
+        return new JObject { ["success"] = opened };
     }
 
     private async Task HandleOfficialCommandAsync(JObject message)

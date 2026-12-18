@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using CodexVsix.Services;
+using CodexVsix.ViewModels;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -9,6 +10,43 @@ namespace CodexVsix.Tests;
 
 public sealed class CodexOfficialWebViewBridgeTests
 {
+    [Fact]
+    public void ChatFileLinksResolveRelativeToTheConversationAndPreserveLineAndColumn()
+    {
+        using var conversation = new TemporaryDirectory();
+        using var other = new TemporaryDirectory();
+        var relative = "src/Debug Data.cs";
+        Directory.CreateDirectory(Path.Combine(conversation.Path, "src"));
+        Directory.CreateDirectory(Path.Combine(other.Path, "src"));
+        var file = Path.Combine(conversation.Path, "src", "Debug Data.cs");
+        File.WriteAllText(file, "sample");
+        File.WriteAllText(Path.Combine(other.Path, "src", "Debug Data.cs"), "other");
+
+        var roots = new[] { conversation.Path, other.Path };
+        foreach (var reference in new[]
+        {
+            relative + ":105:4",
+            "src/Debug%20Data.cs#L105C4",
+            "/" + file.Replace('\\', '/') + ":105:4",
+            new Uri(file).AbsoluteUri + "#L105C4",
+            file + ":105:4"
+        })
+        {
+            Assert.True(CodexToolWindowViewModel.TryResolveReferencedFile(reference, roots, out var result), reference);
+            Assert.Equal(file, result.Path);
+            Assert.Equal(105, result.Line);
+            Assert.Equal(4, result.Column);
+        }
+
+        Assert.False(CodexToolWindowViewModel.TryResolveReferencedFile("https://example.com/Debug.cs", roots, out _));
+
+        var literalFile = Path.Combine(conversation.Path, "a#b%20.cs");
+        File.WriteAllText(literalFile, "literal");
+        Assert.True(CodexToolWindowViewModel.TryResolveReferencedFile(literalFile, roots, out var literal));
+        Assert.Equal(literalFile, literal.Path);
+        Assert.Null(literal.Line);
+    }
+
     [Fact]
     public void UsesCyberVinciNeutralFallbacksForChatGptWebEndpoints()
     {

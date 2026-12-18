@@ -282,23 +282,25 @@ public sealed class SolutionContextService
         });
     }
 
-    public void OpenFileInVisualStudio(string path, int? line = null, int? column = null)
+    public bool OpenFileInVisualStudio(string path, int? line = null, int? column = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            return;
+            return false;
         }
 
         if (!TryOpenDocumentInVisualStudio(path))
         {
-            return;
+            return false;
         }
 
         if (line is > 0)
         {
             NavigateActiveDocument(line.Value, column);
         }
+
+        return true;
     }
 
     private static bool TryOpenDocumentInVisualStudio(string path)
@@ -335,7 +337,12 @@ public sealed class SolutionContextService
             }
 
             var window = dte.ItemOperations.OpenFile(path, EnvDTE.Constants.vsViewKindTextView);
-            window?.Activate();
+            if (window is null)
+            {
+                return false;
+            }
+
+            window.Activate();
             return true;
         }
         catch
