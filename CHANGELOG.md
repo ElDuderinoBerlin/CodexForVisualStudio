@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.26 - 2026-12-18
+
+- Add a persistent, localized Show tooltips option for the WebView and classic interface. Enabled by default.
+
 ## 1.3.25 - 2026-12-18
 
 - Add explanatory tooltips for composer features, reasoning effort, follow-up actions, and classic interface settings in English and German.

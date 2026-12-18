@@ -219,3 +219,60 @@ test('each reasoning effort receives an explanation, including future runtime ef
   assert.equal(context.codexWorkbenchReasoningTooltip({ reasoningEffort: 'future' }).id, 'codexWorkbench.tooltip.reasoning.other');
   assert.ok(composer.includes('So.Item,{tooltipText:codexWorkbenchReasoningTooltip(e),"data-reasoning-selected"'));
 });
+
+
+test('tooltip visibility follows the persisted state and the localized settings switch', () => {
+  const script = fs.readFileSync(new URL('../../CodexVsix/UI/CodexWebview/codex-visual-studio-diagnostics.js', import.meta.url), 'utf8');
+  for (const [language, label] of [
+    ['en', 'Show tooltips'], ['de', 'Tooltips anzeigen'], ['pt', 'Mostrar dicas'],
+    ['es', 'Mostrar información sobre herramientas'], ['fr', 'Afficher les infobulles'],
+  ]) {
+    const elements = new Map(), messages = [], classes = new Set(), listeners = {};
+    class Element {
+      constructor() { this.attributes = {}; this.children = []; }
+      set id(value) { elements.set(value, this); }
+      setAttribute(key, value) { this.attributes[key] = value; }
+      append(...children) { this.children.push(...children); }
+      appendChild(child) { this.append(child); }
+      addEventListener(type, handler) { this[type] = handler; }
+    }
+    const root = new Element();
+    root.lang = language;
+    root.classList = { toggle: (name, state) => state ? classes.add(name) : classes.delete(name) };
+    const anchor = { parentElement: root, insertAdjacentElement() {} };
+    const document = {
+      documentElement: root, head: new Element(),
+      querySelector: selector => selector.includes('initial-route') ? { getAttribute: () => '/settings' } :
+        selector.includes('codex-tooltips-enabled') ? { getAttribute: () => 'false' } : null,
+      getElementById: id => elements.get(id),
+      createElement: () => new Element(),
+      querySelectorAll: () => [{ textContent: 'Composer', closest: () => anchor }],
+    };
+    const window = {
+      acquireVsCodeApi: () => ({ postMessage: message => messages.push(message) }),
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+      requestAnimationFrame: callback => callback(),
+    };
+    vm.runInNewContext(script, { document, window, navigator: { language }, MutationObserver: class { observe() {} } });
+    const row = elements.get('codex-vs-tooltips-toggle');
+    assert.equal(row.attributes['aria-label'], label);
+    assert.equal(row.attributes['aria-checked'], 'false');
+    assert.ok(classes.has('codex-tooltips-disabled'));
+    row.click();
+    assert.equal(row.attributes['aria-checked'], 'true');
+    assert.ok(!classes.has('codex-tooltips-disabled'));
+    assert.ok(messages.some(message => message.type === 'tooltip-settings-set' && message.enabled === true));
+    listeners['codex-host-message']({ detail: { type: 'tooltip-settings-state', enabled: false } });
+    assert.ok(classes.has('codex-tooltips-disabled'));
+  }
+});
+
+test('all supported translated WebView locales contain every explanatory tooltip', () => {
+  const german = source('de-DE-C7xCgmxQ.js');
+  const ids = [...german.matchAll(/"(codexWorkbench\.tooltip\.[^"]+)":/g)].map(match => match[1]);
+  assert.equal(ids.length, 17);
+  for (const name of ['pt-BR-D0pO0W-T.js', 'es-ES-D_6gq5Vt.js', 'fr-FR-CTYhz3Fe.js']) {
+    const locale = source(name);
+    for (const id of ids) assert.ok(locale.includes('"' + id + '":`'), name + ' ' + id);
+  }
+});

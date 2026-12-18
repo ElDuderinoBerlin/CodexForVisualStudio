@@ -71,7 +71,8 @@ internal static class CodexOfficialWebViewShell
         string locale,
         CodexVisualStudioTheme theme,
         string? initialRoute = null,
-        bool diagnosticLoggingEnabled = false)
+        bool diagnosticLoggingEnabled = false,
+        bool tooltipsEnabled = true)
     {
         var indexPath = Path.Combine(resourceRoot, "webview", "index.html");
         var shimPath = Path.Combine(resourceRoot, "codex-acquire-vscode-api-shim.js");
@@ -117,6 +118,9 @@ internal static class CodexOfficialWebViewShell
             + "<meta name=\"codex-view-kind\" content=\"sidebar\">\n"
             + "<meta name=\"codex-diagnostic-logging-enabled\" content=\""
             + (diagnosticLoggingEnabled ? "true" : "false")
+            + "\">\n"
+            + "<meta name=\"codex-tooltips-enabled\" content=\""
+            + (tooltipsEnabled ? "true" : "false")
             + "\">\n"
             + "<meta name=\"initial-route\" content=\"" + WebUtility.HtmlEncode(NormalizeRoute(initialRoute)) + "\">";
         html = Regex.Replace(

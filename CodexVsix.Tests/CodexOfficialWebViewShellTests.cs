@@ -31,7 +31,8 @@ public sealed class CodexOfficialWebViewShellTests
             "pt-BR",
             theme,
             "/settings",
-            diagnosticLoggingEnabled: true);
+            diagnosticLoggingEnabled: true,
+            tooltipsEnabled: false);
 
         Assert.Contains("https://" + CodexOfficialWebViewShell.AssetHostName + "/webview/assets/", html);
         Assert.Contains("codex-assets-v" + ExtensionInfo.Version.Replace('.', '-') + ".local", html);
@@ -41,6 +42,7 @@ public sealed class CodexOfficialWebViewShellTests
         Assert.Contains("name=\"codex-version\"", html);
         Assert.Contains("name=\"initial-route\" content=\"/settings\"", html);
         Assert.Contains("name=\"codex-diagnostic-logging-enabled\" content=\"true\"", html);
+        Assert.Contains("name=\"codex-tooltips-enabled\" content=\"false\"", html);
         Assert.Contains("<html lang=\"pt-BR\"", html);
         Assert.Contains("webviewId=test-webview", html);
         Assert.Contains("--vscode-sideBar-background:#202020", html);
@@ -73,6 +75,7 @@ public sealed class CodexOfficialWebViewShellTests
             CodexVisualStudioTheme.Create("test", "dark", new Dictionary<string, string>()));
 
         Assert.Contains("name=\"codex-diagnostic-logging-enabled\" content=\"false\"", html);
+        Assert.Contains("name=\"codex-tooltips-enabled\" content=\"true\"", html);
     }
 
     [Fact]

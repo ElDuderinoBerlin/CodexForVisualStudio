@@ -39,4 +39,6 @@ public sealed class CodexExtensionSettings
     public bool OpenOnStartup { get; set; } = false;
     public bool AutoCompactLongConversations { get; set; } = false;
     public bool EnableDiagnosticLogging { get; set; } = false;
+
+    public bool ShowTooltips { get; set; } = true;
 }

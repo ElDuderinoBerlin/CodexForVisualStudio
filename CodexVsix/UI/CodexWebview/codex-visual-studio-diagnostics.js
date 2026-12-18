@@ -1,4 +1,4 @@
-// Host-owned Visual Studio diagnostics setting. Kept outside the frozen official bundle.
+// Host-owned Visual Studio settings. Kept outside the frozen official bundle.
 (function () {
     'use strict';
 
@@ -6,6 +6,7 @@
     const initialRouteNode = document.querySelector('meta[name="initial-route"]');
     let currentRoute = (initialRouteNode && initialRouteNode.getAttribute('content')) || '/';
     let enabled = document.querySelector('meta[name="codex-diagnostic-logging-enabled"]')?.getAttribute('content') === 'true';
+    let tooltipsEnabled = document.querySelector('meta[name="codex-tooltips-enabled"]')?.getAttribute('content') !== 'false';
     let mountScheduled = false;
     let observer = null;
 
@@ -13,23 +14,29 @@
         const language = (document.documentElement.lang || navigator.language || 'en').toLowerCase();
         if (language.startsWith('pt')) {
             return {
-                group: 'Diagnóstico',
+                group: 'Visual Studio',
                 label: 'Habilitar logs de diagnóstico',
+                tooltipLabel: 'Mostrar dicas',
+                tooltipDescription: 'Mostrar explicações ao passar o mouse sobre os controles.',
                 description: 'Grava diagnósticos técnicos do renderizador e do WebView em arquivos locais rotativos. Desativado por padrão.',
                 composerHeadings: ['Editor', 'Composer']
             };
         }
         if (language.startsWith('es')) {
             return {
-                group: 'Diagnóstico',
+                group: 'Visual Studio',
                 label: 'Habilitar registros de diagnóstico',
+                tooltipLabel: 'Mostrar información sobre herramientas',
+                tooltipDescription: 'Mostrar explicaciones al pasar el cursor sobre los controles.',
                 description: 'Guarda diagnósticos técnicos del renderizador y WebView en archivos locales rotativos. Desactivado por defecto.',
                 composerHeadings: ['Editor', 'Redactor', 'Composer']
             };
         }
         if (language.startsWith('fr')) {
             return {
-                group: 'Diagnostic',
+                group: 'Visual Studio',
+                tooltipLabel: 'Afficher les infobulles',
+                tooltipDescription: 'Afficher des explications au survol des commandes.',
                 label: 'Activer les journaux de diagnostic',
                 description: 'Enregistre les diagnostics techniques du moteur de rendu et de WebView dans des fichiers locaux rotatifs. Désactivé par défaut.',
                 composerHeadings: ['Éditeur', 'Composer']
@@ -37,14 +44,18 @@
         }
         if (language.startsWith('de')) {
             return {
-                group: 'Diagnose',
+                group: 'Visual Studio',
+                tooltipLabel: 'Tooltips anzeigen',
+                tooltipDescription: 'Erklärungen anzeigen, wenn der Mauszeiger über einem Bedienelement steht.',
                 label: 'Diagnoseprotokolle aktivieren',
                 description: 'Schreibt technische Renderer- und WebView-Diagnosen in rotierende lokale Dateien. Standardmäßig deaktiviert.',
                 composerHeadings: ['Editor', 'Composer']
             };
         }
         return {
-            group: 'Diagnostics',
+            group: 'Visual Studio',
+            tooltipLabel: 'Show tooltips',
+            tooltipDescription: 'Display explanations when hovering over controls.',
             label: 'Enable diagnostic logs',
             description: 'Write renderer and WebView diagnostics to local rotating files. Disabled by default.',
             composerHeadings: ['Composer']
@@ -74,6 +85,7 @@
         const style = document.createElement('style');
         style.id = 'codex-vs-diagnostics-styles';
         style.textContent = [
+            'html.codex-tooltips-disabled [role="tooltip"] { display:none !important; }',
             '#codex-vs-diagnostics-setting { display:flex; flex-direction:column; }',
             '#codex-vs-diagnostics-setting .codex-vs-diagnostics-heading {',
             '  display:flex; min-height:var(--height-toolbar, 40px); align-items:center;',
@@ -89,6 +101,7 @@
             '  justify-content:space-between; gap:20px; border:0; padding:10px 12px;',
             '  color:inherit; background:transparent; cursor:pointer; font:inherit; text-align:start;',
             '}',
+            '#codex-vs-diagnostics-setting .codex-vs-diagnostics-row + .codex-vs-diagnostics-row { border-top:1px solid var(--color-token-border, rgba(127,127,127,.28)); }',
             '#codex-vs-diagnostics-setting .codex-vs-diagnostics-row:hover {',
             '  background:var(--color-token-bg-secondary, var(--vscode-list-hoverBackground, rgba(127,127,127,.12)));',
             '}',
@@ -128,12 +141,45 @@
     }
 
     function updateSwitch() {
-        const row = document.querySelector('#' + settingId + ' .codex-vs-diagnostics-row');
+        const row = document.getElementById('codex-vs-diagnostics-toggle');
         if (row) row.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        const tooltipRow = document.getElementById('codex-vs-tooltips-toggle');
+        if (tooltipRow) tooltipRow.setAttribute('aria-checked', tooltipsEnabled ? 'true' : 'false');
+        document.documentElement.classList.toggle('codex-tooltips-disabled', !tooltipsEnabled);
     }
 
     function removeSetting() {
         document.getElementById(settingId)?.remove();
+    }
+
+    function createSwitch(id, labelText, descriptionText, checked, onClick) {
+        const row = document.createElement('button');
+        row.id = id;
+        row.type = 'button';
+        row.className = 'codex-vs-diagnostics-row';
+        row.setAttribute('role', 'switch');
+        row.setAttribute('aria-label', labelText);
+        row.setAttribute('aria-checked', checked ? 'true' : 'false');
+
+        const copy = document.createElement('span');
+        copy.className = 'codex-vs-diagnostics-copy';
+        const label = document.createElement('span');
+        label.className = 'codex-vs-diagnostics-label';
+        label.textContent = labelText;
+        const description = document.createElement('span');
+        description.className = 'codex-vs-diagnostics-description';
+        description.textContent = descriptionText;
+        copy.append(label, description);
+
+        const track = document.createElement('span');
+        track.className = 'codex-vs-diagnostics-switch';
+        track.setAttribute('aria-hidden', 'true');
+        const thumb = document.createElement('span');
+        thumb.className = 'codex-vs-diagnostics-thumb';
+        track.appendChild(thumb);
+        row.append(copy, track);
+        row.addEventListener('click', onClick);
+        return row;
     }
 
     function mountSetting() {
@@ -163,40 +209,26 @@
 
         const group = document.createElement('div');
         group.className = 'codex-vs-diagnostics-group';
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'codex-vs-diagnostics-row';
-        row.setAttribute('role', 'switch');
-        row.setAttribute('aria-label', localized.label);
-        row.setAttribute('aria-checked', enabled ? 'true' : 'false');
-
-        const copy = document.createElement('span');
-        copy.className = 'codex-vs-diagnostics-copy';
-        const label = document.createElement('span');
-        label.className = 'codex-vs-diagnostics-label';
-        label.textContent = localized.label;
-        const description = document.createElement('span');
-        description.className = 'codex-vs-diagnostics-description';
-        description.textContent = localized.description;
-        copy.append(label, description);
-
-        const track = document.createElement('span');
-        track.className = 'codex-vs-diagnostics-switch';
-        track.setAttribute('aria-hidden', 'true');
-        const thumb = document.createElement('span');
-        thumb.className = 'codex-vs-diagnostics-thumb';
-        track.appendChild(thumb);
-        row.append(copy, track);
-        row.addEventListener('click', function () {
-            enabled = !enabled;
-            updateSwitch();
-            post({ type: 'diagnostic-settings-set', enabled: enabled });
-        });
-
-        group.appendChild(row);
+        group.appendChild(createSwitch(
+            'codex-vs-tooltips-toggle', localized.tooltipLabel, localized.tooltipDescription, tooltipsEnabled,
+            function () {
+                tooltipsEnabled = !tooltipsEnabled;
+                updateSwitch();
+                post({ type: 'tooltip-settings-set', enabled: tooltipsEnabled });
+            }
+        ));
+        group.appendChild(createSwitch(
+            'codex-vs-diagnostics-toggle', localized.label, localized.description, enabled,
+            function () {
+                enabled = !enabled;
+                updateSwitch();
+                post({ type: 'diagnostic-settings-set', enabled: enabled });
+            }
+        ));
         section.append(heading, group);
         anchor.insertAdjacentElement('afterend', section);
         post({ type: 'diagnostic-settings-request' });
+        post({ type: 'tooltip-settings-request' });
     }
 
     function scheduleMount() {
@@ -227,12 +259,18 @@
         if (message.type === 'navigate-to-route' && typeof message.path === 'string') {
             currentRoute = message.path;
             updateObserverForRoute();
+        } else if (message.type === 'tooltip-settings-state') {
+            tooltipsEnabled = message.enabled !== false;
+            updateSwitch();
         } else if (message.type === 'diagnostic-settings-state' || message.type === 'diagnostic-logging-changed') {
             enabled = message.enabled === true;
             updateSwitch();
         }
     });
 
+    installStyles();
+    updateSwitch();
     updateObserverForRoute();
     post({ type: 'diagnostic-settings-request' });
+    post({ type: 'tooltip-settings-request' });
 })();

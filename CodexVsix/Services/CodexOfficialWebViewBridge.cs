@@ -184,6 +184,18 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
                 HandleSharedObjectSet(message);
                 return;
 
+            case "tooltip-settings-request":
+                PostTooltipSettingsState();
+                return;
+
+            case "tooltip-settings-set":
+                if (message["enabled"]?.Type == JTokenType.Boolean)
+                {
+                    _viewModel.TooltipsEnabled = message["enabled"]!.Value<bool>();
+                }
+                PostTooltipSettingsState();
+                return;
+
             case "diagnostic-settings-request":
                 PostDiagnosticLoggingState();
                 return;
@@ -376,6 +388,15 @@ internal sealed class CodexOfficialWebViewBridge : IDisposable
             ["type"] = "shared-object-updated",
             ["key"] = key,
             ["value"] = value?.DeepClone()
+        });
+    }
+
+    private void PostTooltipSettingsState()
+    {
+        Post(new JObject
+        {
+            ["type"] = "tooltip-settings-state",
+            ["enabled"] = _viewModel.TooltipsEnabled
         });
     }
 

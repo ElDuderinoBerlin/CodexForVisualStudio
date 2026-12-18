@@ -1111,6 +1111,22 @@ public sealed class CodexToolWindowViewModel : INotifyPropertyChanged, IDisposab
         }
     }
 
+    public bool TooltipsEnabled
+    {
+        get => Settings.ShowTooltips;
+        set
+        {
+            if (Settings.ShowTooltips == value)
+            {
+                return;
+            }
+
+            Settings.ShowTooltips = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     public bool DiagnosticLoggingEnabled
     {
         get => Settings.EnableDiagnosticLogging;

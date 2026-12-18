@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -131,6 +132,7 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         SizeChanged += OnSizeChanged;
         PresentationSource.AddSourceChangedHandler(this, OnPresentationSourceChanged);
         CodexDiagnosticLogger.Shared.EnabledChanged += OnDiagnosticLoggingChanged;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         CodexOfficialWebViewHostRegistry.Register(this, registerAsPrimaryHost);
         CodexDiagnosticLogger.Shared.Write(
             "webview.host.created",
@@ -315,7 +317,8 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
                 ResolveLocale(),
                 theme,
                 _currentRoute,
-                _viewModel.Settings.EnableDiagnosticLogging);
+                _viewModel.Settings.EnableDiagnosticLogging,
+                _viewModel.TooltipsEnabled);
             File.WriteAllText(shellPath, html);
 
             webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -945,6 +948,18 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         _currentRoute = NormalizeRoute(route);
     }
 
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CodexToolWindowViewModel.TooltipsEnabled))
+        {
+            PostMessage(new JObject
+            {
+                ["type"] = "tooltip-settings-state",
+                ["enabled"] = _viewModel.TooltipsEnabled
+            });
+        }
+    }
+
     private void OnDiagnosticLoggingChanged(
         object? sender,
         CodexDiagnosticLoggingChangedEventArgs e)
@@ -1060,6 +1075,7 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         SizeChanged -= OnSizeChanged;
         PresentationSource.RemoveSourceChangedHandler(this, OnPresentationSourceChanged);
         CodexDiagnosticLogger.Shared.EnabledChanged -= OnDiagnosticLoggingChanged;
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _hostLoadGeneration++;
         _initializationGeneration++;
         CancelReadySignalTimeout();

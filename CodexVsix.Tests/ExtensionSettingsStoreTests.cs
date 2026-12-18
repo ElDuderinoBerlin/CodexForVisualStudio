@@ -27,6 +27,22 @@ public sealed class ExtensionSettingsStoreTests
     }
 
     [Fact]
+    public void TooltipsDefaultToEnabledAndPersistAcrossLoads()
+    {
+        using var temp = new TemporaryDirectory();
+        var file = Path.Combine(temp.Path, "settings.json");
+        var store = new ExtensionSettingsStore(file);
+        File.WriteAllText(file, "{}");
+
+        var settings = store.Load();
+        Assert.True(settings.ShowTooltips);
+
+        settings.ShowTooltips = false;
+        store.Save(settings);
+        Assert.False(store.Load().ShowTooltips);
+    }
+
+    [Fact]
     public void SensitiveValuesAreProtectedAndRoundTripForCurrentWindowsUser()
     {
         using var temp = new TemporaryDirectory();
