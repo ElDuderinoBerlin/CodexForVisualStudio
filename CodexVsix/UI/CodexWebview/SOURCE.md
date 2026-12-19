@@ -23,6 +23,10 @@ the frozen upstream bundle. It also provides localized switches for tooltips
 and follow-up suggestions. Detailed browser logging remains disabled until
 that setting is explicitly enabled.
 
+The bundled composer forwards dropped file objects to the Visual Studio host
+through WebView2 and uses the existing localized drop-to-attach hint without
+a keyboard modifier.
+
 The bundled composer and add-context menu also contain localized explanatory
 tooltips, covered by the WebView compatibility tests.
 

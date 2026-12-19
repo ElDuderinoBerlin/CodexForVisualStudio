@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.34 - 2026-12-19
+
+- Support dropping multiple files from Windows Explorer and Visual Studio Solution Explorer into the chat, with removable file attachments and localized drop feedback. Eliminate the Shift modifier and resolve native file paths through the WebView2 host.
+
 ## 1.3.33 - 2026-12-18
 
 - Improve third-party Visual Studio theme adaptation using the active control, menu, selection, and tooltip colors. Apply the palette throughout the WebView, update it on live theme changes, and correct low-contrast text.

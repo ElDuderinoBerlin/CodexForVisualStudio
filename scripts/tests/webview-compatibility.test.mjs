@@ -12,6 +12,47 @@ const assets = new URL('../../CodexVsix/UI/CodexWebview/webview/assets/', import
 const source = name => fs.readFileSync(new URL(name, assets), 'utf8');
 const composer = source('composer-B3BCMq_W.js');
 
+test('external file drops forward every native File to the WebView2 host without Shift', () => {
+  const start = shimSource.indexOf('attachDroppedFiles: function (files) {');
+  const end = shimSource.indexOf('getPathForFile:', start);
+  assert.ok(start >= 0 && end > start);
+  const messages = [];
+  const context = vm.createContext({
+    CHANNEL: 'codex-webview-ipc', webviewId: 'test',
+    window: { chrome: { webview: { postMessageWithAdditionalObjects: (message, objects) => messages.push({ message, objects }) } } },
+  });
+  const bridge = vm.runInContext('({' + shimSource.slice(start, end) + '})', context);
+  const files = [{ name: 'first.cs' }, { name: 'second.log' }];
+  assert.equal(bridge.attachDroppedFiles(files), true);
+  assert.equal(messages[0].message.message.type, 'attach-dropped-files');
+  assert.deepEqual(Array.from(messages[0].objects), files);
+  assert.equal(bridge.attachDroppedFiles([]), false);
+  context.window.chrome.webview = {};
+  assert.equal(bridge.attachDroppedFiles(files), false);
+  assert.match(composer, /attachDroppedFiles\?\.\(n\)/);
+  assert.doesNotMatch(composer, /Zo\(!e\.shiftKey\)|composer\.dropOverlay\.holdShift/);
+  assert.match(composer, /composer\.dropOverlay\.dropToAttach/);
+  assert.match(composer, /onRemoveFile:/);
+  const dropStart = composer.indexOf('El=e=>{let{imageFiles:t,otherFiles:n}');
+  const dropEnd = composer.indexOf(',Ol=(0,Z.useEffectEvent)', dropStart);
+  assert.ok(dropStart >= 0 && dropEnd > dropStart);
+  const empty = { name: 'empty.cs', size: 0 };
+  const text = { name: 'notes.txt', size: 12 };
+  const image = { name: 'image.png', size: 24 };
+  const attachedFiles = [];
+  const attachedImages = [];
+  const dropContext = vm.createContext({
+    Wi: 'local', _s: () => ({ imageFiles: [image], otherFiles: [text] }),
+    window: { electronBridge: { attachDroppedFiles: files => { attachedFiles.push(...files); return true; } } },
+    rl: files => attachedImages.push(...files), pl: () => assert.fail('Unexpected path fallback'), Tl: () => {},
+  });
+  vm.runInContext('let ' + composer.slice(dropStart, dropEnd), dropContext);
+  dropContext.event = { dataTransfer: { files: [empty, text, image] }, preventDefault() {} };
+  vm.runInContext('El(event)', dropContext);
+  assert.deepEqual(attachedFiles, [text, empty]);
+  assert.deepEqual(attachedImages, [image]);
+});
+
 const managerSource = source('app-server-manager-signals-B8yJv95l.js');
 const imageStart = managerSource.indexOf('function fl(');
 const imageEnd = managerSource.indexOf('function pl(', imageStart);

@@ -61,6 +61,8 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
     private CodexOfficialWebViewControl _webViewControl;
     private readonly Border _statusLayer;
     private readonly TextBlock _statusText;
+    private readonly Border _fileDropLayer;
+    private readonly TextBlock _fileDropText;
     private readonly List<JObject> _queuedMessages = new();
     private readonly HashSet<ulong> _externalNavigationIds = new();
     private readonly CancellationTokenSource _lifetimeCts = new();
@@ -95,8 +97,12 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         _currentRoute = NormalizeRoute(initialRoute);
         _isSettingsSurface = isSettingsSurface;
         _refreshToolWindowStartupState = registerAsPrimaryHost;
+        // The composition control participates in WPF drag/drop routing, including the
+        // Visual Studio-specific project reference formats that Chromium cannot consume.
         _recoveryPlan = new CodexOfficialWebViewRecoveryPlan(
-            hostingMode ?? CodexOfficialWebViewControlFactory.ResolveDefaultHostingMode());
+            hostingMode ?? (isSettingsSurface
+                ? CodexOfficialWebViewControlFactory.ResolveDefaultHostingMode()
+                : CodexOfficialWebViewHostingMode.Composition));
         _webViewControl = CodexOfficialWebViewControlFactory.Create(CurrentAttempt.HostingMode);
         ClipToBounds = true;
         SetResourceReference(BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
@@ -119,6 +125,33 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         };
         SetZIndex(_statusLayer, 10);
         Children.Add(_statusLayer);
+        _fileDropText = new TextBlock
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(12, 8, 12, 8)
+        };
+        _fileDropText.SetResourceReference(TextBlock.ForegroundProperty, EnvironmentColors.ToolWindowTextBrushKey);
+        _fileDropText.SetResourceReference(TextBlock.BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
+        _fileDropLayer = new Border
+        {
+            Child = _fileDropText,
+            BorderThickness = new Thickness(2),
+            Background = Brushes.Transparent,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed
+        };
+        _fileDropLayer.SetResourceReference(Border.BorderBrushProperty, EnvironmentColors.PanelHyperlinkBrushKey);
+        SetZIndex(_fileDropLayer, 20);
+        Children.Add(_fileDropLayer);
+        if (!isSettingsSurface)
+        {
+            AllowDrop = true;
+            PreviewDragEnter += OnFileDragOver;
+            PreviewDragOver += OnFileDragOver;
+            PreviewDragLeave += OnFileDragLeave;
+            PreviewDrop += OnFileDrop;
+        }
 
         _bridge = new CodexOfficialWebViewBridge(
             viewModel,
@@ -480,6 +513,64 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
         }
     }
 
+    private void OnFileDragOver(object sender, DragEventArgs e)
+    {
+        if (!_ready || _disposed || !CodexFileDrop.CanHandleNativeDrop(e.Data)) return;
+
+        e.Effects = e.AllowedEffects & DragDropEffects.Copy;
+        e.Handled = true;
+        _fileDropText.Text = _viewModel.Localization.Culture.TwoLetterISOLanguageName switch
+        {
+            "de" => "Dateien hier ablegen",
+            "fr" => "Déposer les fichiers ici",
+            "es" => "Soltar archivos aquí",
+            "pt" => "Soltar arquivos aqui",
+            _ => "Drop files to attach"
+        };
+        _fileDropLayer.Visibility = Visibility.Visible;
+    }
+
+    private void OnFileDragLeave(object sender, DragEventArgs e)
+    {
+        _fileDropLayer.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnFileDrop(object sender, DragEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        _fileDropLayer.Visibility = Visibility.Collapsed;
+        if (!_ready || _disposed || !CodexFileDrop.CanHandleNativeDrop(e.Data)) return;
+
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if ((e.AllowedEffects & DragDropEffects.Copy) == 0) return;
+        try
+        {
+            if (AttachDroppedPaths(CodexFileDrop.GetNativePaths(e.Data)))
+                e.Effects = DragDropEffects.Copy;
+        }
+        catch (Exception ex)
+        {
+            ActivityLog.TryLogError("CodexVsix", "[native file drop] " + ex);
+        }
+    }
+
+    private bool AttachDroppedPaths(IEnumerable<string> paths)
+    {
+        var files = CodexFileDrop.ExistingFiles(paths)
+            .Select(CodexOfficialWebViewBridge.ToPickedFile).ToArray();
+        if (files.Length == 0) return false;
+        foreach (var file in files)
+        {
+            PostMessage(new JObject
+            {
+                ["type"] = "add-context-file",
+                ["file"] = file
+            });
+        }
+        return true;
+    }
+
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         HandleWebMessageReceivedAsync(e).FileAndForget("CodexVsix/OfficialWebViewMessage");
@@ -496,6 +587,17 @@ internal sealed class CodexOfficialWebViewHost : Grid, IDisposable
             }
 
             var type = envelope["message"]?["type"]?.Value<string>();
+            if (type == "attach-dropped-files")
+            {
+                if (_ready && !_isSettingsSurface
+                    && Uri.TryCreate(e.Source, UriKind.Absolute, out var source)
+                    && source.Scheme == Uri.UriSchemeHttps
+                    && source.Host == CodexOfficialWebViewShell.ShellHostName)
+                {
+                    AttachDroppedPaths(e.AdditionalObjects.OfType<CoreWebView2File>().Select(file => file.Path));
+                }
+                return;
+            }
             if (string.Equals(type, "webview-ready", StringComparison.Ordinal)
                 || string.Equals(type, "ready", StringComparison.Ordinal))
             {

@@ -773,6 +773,20 @@
                 extensionVersion: EXTENSION_VERSION
             };
         },
+        attachDroppedFiles: function (files) {
+            const webview = window.chrome && window.chrome.webview;
+            if (!files.length || !webview || typeof webview.postMessageWithAdditionalObjects !== 'function') {
+                return false;
+            }
+            try {
+                webview.postMessageWithAdditionalObjects({
+                    channel: CHANNEL, webviewId: webviewId, message: { type: 'attach-dropped-files' }
+                }, Array.from(files));
+                return true;
+            } catch (_) {
+                return false;
+            }
+        },
         getPathForFile: function (file) {
             // Never fall back to file.name: a pasted image is called "image.png" and would be
             // mistaken for a real local path, so the renderer would send a localImage reference.
